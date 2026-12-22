@@ -42,6 +42,10 @@
                 <i class="fi fi-rr-clock"></i>
                 Horarios
             </a>
+            <a href="../../../modules/revision/views/index.php" class="sidebar-link">
+                <i class="fi fi-rr-clipboard-check"></i>
+                Revisión
+            </a>
         </nav>
 
         <div class="sidebar-footer">

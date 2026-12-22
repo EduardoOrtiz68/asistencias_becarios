@@ -1,0 +1,122 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/../../../config/auth.php';
+$user = requireAuth();
+$pageTitle = 'Revisión';
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Revisión de asistencias</title>
+    <link rel="stylesheet" href="../assets/css/styles.css">
+</head>
+<body class="app-shell">
+    <?php require __DIR__ . '/../../../partials/navbar.php'; ?>
+    <main class="main-content review-main">
+        <header class="rv-header">
+            <div><h1>Revisión de asistencias</h1><p>Consulta la puntualidad, las horas registradas y el historial de cada empleado.</p></div>
+        </header>
+
+        <div class="rv-layout">
+            <aside class="rv-panel rv-employees">
+                <div class="rv-panel-header">
+                    <h2>Empleados</h2>
+                    <span id="employeeCount" class="rv-muted"></span>
+                </div>
+                <label class="rv-label" for="employeeSearch">Buscar empleado</label>
+                <input class="rv-input" type="search" id="employeeSearch" placeholder="Nombre, clave o departamento">
+                <div id="employeeList" class="rv-employee-list" aria-label="Empleados registrados">
+                    <p class="rv-muted">Cargando empleados...</p>
+                </div>
+            </aside>
+
+            <section class="rv-content" aria-label="Revisión del empleado">
+                <p id="reviewStatus" class="rv-status" role="status"></p>
+                <div id="reviewEmpty" class="rv-panel rv-empty">
+                    <h2>Selecciona un empleado</h2>
+                    <p>Elige un nombre en la lista para consultar sus asistencias.</p>
+                </div>
+
+                <div id="reviewDetails" hidden>
+                    <section class="rv-panel rv-profile">
+                        <div class="rv-profile-avatar" id="profileInitials" aria-hidden="true"></div>
+                        <div class="rv-profile-info">
+                            <div class="rv-profile-title">
+                                <h2 id="profileName"></h2>
+                                <span id="profileStatus" class="rv-badge"></span>
+                            </div>
+                            <p id="profileMetadata"></p>
+                            <p id="profileShift"></p>
+                            <p id="shiftWarning" class="rv-warning" hidden>Hay más de un turno vigente asociado.</p>
+                        </div>
+                        <button id="refreshReview" class="rv-button rv-secondary" type="button">Actualizar</button>
+                    </section>
+
+                    <div class="rv-summary-header"><h2>Horas registradas</h2><p>Solo jornadas con entrada y salida.</p></div>
+                    <section class="rv-hours-grid" aria-label="Horas por período">
+                        <article class="rv-panel rv-hour-card">
+                            <h3>Esta semana</h3>
+                            <strong id="weekHours">—</strong>
+                            <span id="weekRange" class="rv-muted"></span>
+                        </article>
+                        <article class="rv-panel rv-hour-card">
+                            <h3>Esta quincena</h3>
+                            <strong id="fortnightHours">—</strong>
+                            <span id="fortnightRange" class="rv-muted"></span>
+                        </article>
+                        <article class="rv-panel rv-hour-card">
+                            <h3>Este mes</h3>
+                            <strong id="monthHours">—</strong>
+                            <span id="monthRange" class="rv-muted"></span>
+                        </article>
+                    </section>
+
+                    <div id="pendingWarning" class="rv-notice" hidden>
+                        <strong id="pendingCount"></strong>
+                        <span>Las entradas sin salida no se suman a las horas trabajadas.</span>
+                    </div>
+
+                    <section class="rv-panel">
+                        <div class="rv-panel-header"><h2>Asistencia de esta semana</h2><span id="weeklyDates" class="rv-muted"></span></div>
+                        <div class="rv-counters">
+                            <div><strong id="daysPresent">0</strong><span>Días registrados</span></div>
+                            <div><strong id="daysOnTime" class="rv-green">0</strong><span>A tiempo</span></div>
+                            <div><strong id="daysLate" class="rv-red">0</strong><span>Con retardo</span></div>
+                            <div><strong id="daysUnknown">0</strong><span>Sin evaluar</span></div>
+                        </div>
+                        <div class="rv-week" id="weeklyCards"></div>
+                        <p class="rv-help">La puntualidad se toma de la primera entrada de cada día. Un día sin registro no se clasifica automáticamente como falta.</p>
+                    </section>
+
+                    <section class="rv-panel">
+                        <div class="rv-panel-header rv-history-head">
+                            <h2>Historial de llegadas</h2>
+                            <span id="historyCount" class="rv-muted"></span>
+                        </div>
+                        <form id="historyFilter" class="rv-filters">
+                            <div><label class="rv-label" for="dateFrom">Desde</label><input class="rv-input" type="date" id="dateFrom" required></div>
+                            <div><label class="rv-label" for="dateTo">Hasta</label><input class="rv-input" type="date" id="dateTo" required></div>
+                            <button type="submit" class="rv-button rv-primary">Consultar</button>
+                            <button type="button" class="rv-button rv-secondary" id="resetDates">Este mes</button>
+                        </form>
+                        <div class="rv-table-wrap">
+                            <table class="rv-table">
+                                <thead><tr><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Turno</th><th>Horas</th><th>Puntualidad</th></tr></thead>
+                                <tbody id="historyTable"></tbody>
+                            </table>
+                        </div>
+                        <div class="rv-pagination">
+                            <button id="prevPage" type="button" class="rv-button rv-secondary">Anterior</button>
+                            <span id="pageText"></span>
+                            <button id="nextPage" type="button" class="rv-button rv-secondary">Siguiente</button>
+                        </div>
+                    </section>
+                </div>
+            </section>
+        </div>
+    </main>
+    <script src="../assets/js/revision.js?v=1.0" defer></script>
+</body>
+</html>

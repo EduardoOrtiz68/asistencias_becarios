@@ -199,6 +199,14 @@ $user = requireAuth(); //if esta registrado obtenemos sus datos
                     </option>
                 </select>
             </div>
+            <div class="form-group">
+                <label for="id_turno">Horario de trabajo</label>
+                <select id="id_turno" name="id_turno" required>
+                    <option value="">
+                        Selecciona un horario
+                    </option>
+                </select>
+            </div>
 
             <div class="form-group">
                 <label for="email">Correo electrónico</label>
@@ -252,7 +260,7 @@ $user = requireAuth(); //if esta registrado obtenemos sus datos
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <!-- JAVASCRIPT DE ESTA VISTA-->
-    <script src="../assets/js/employees.js?v=1.2" defer></script>
+    <script src="../assets/js/employees.js?v=1.3" defer></script>
 
 
     <?php require __DIR__ . '/../partials/departaments.php'; ?>

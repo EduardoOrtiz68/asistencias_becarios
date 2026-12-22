@@ -3,7 +3,8 @@ const EMPLOYEES_API = '/registros/modules/employees/apis/';
 const EMPLOYEE_ENDPOINTS = {
     list: EMPLOYEES_API + 'get_employees.php',
     areas: EMPLOYEES_API + 'get_areas.php',
-    save: EMPLOYEES_API + 'save_employee.php'
+    save: EMPLOYEES_API + 'save_employee.php',
+    shifts: EMPLOYEES_API + 'get_shifts.php',
 };
 
 let employees = [];
@@ -87,45 +88,35 @@ function renderEmployees(list = employees) {
 
 async function getAreas() {
 
-    const response = await sendDataToServer(
-        EMPLOYEE_ENDPOINTS.areas,
-        {},
-        'GET'
-    );
-
     const select = document.getElementById('id_area');
 
     select.replaceChildren(
         new Option('Selecciona un departamento', '')
     );
 
+    const response = await sendDataToServer(
+        EMPLOYEE_ENDPOINTS.areas,
+        {},
+        'GET'
+    );
+
     if (response.status !== 'success') {
 
-        saveButton.disabled = true;
+        throw new Error(response.message);
 
-        showFormMessage(response.message);
-
-        return;
     }
 
     const areas = response.data.areas;
 
     areas.forEach(area => {
 
-        const option = new Option(
-            area.nombre,
-            area.id_area
+        select.add(
+            new Option(area.nombre, area.id_area)
         );
-
-        select.add(option);
 
     });
 
-    saveButton.disabled = areas.length === 0;
-
-    if (areas.length === 0) {
-        showFormMessage('Primero debes registrar un área');
-    }
+    return areas.length > 0;
 }
 
 async function saveEmployee(event) {
@@ -244,7 +235,39 @@ async function openEmployeeModal() {
 
     employeeModal.showModal();
 
-    await getAreas();
+    try {
+
+        const hasAreas = await getAreas();
+
+        const hasShifts = await getShifts();
+
+        if (!hasAreas) {
+
+            showFormMessage(
+                'Primero debes registrar un departamento.'
+            );
+
+            return;
+        }
+
+        if (!hasShifts) {
+
+            showFormMessage(
+                'Primero debes registrar un horario.'
+            );
+
+            return;
+        }
+
+        saveButton.disabled = false;
+
+    } catch (error) {
+
+        showFormMessage(
+            error.message || 'No se pudo cargar el formulario.'
+        );
+
+    }
 }
 
 function showEmployeeQR(clave, nombre) {
@@ -300,6 +323,48 @@ document
     .addEventListener('input', searchEmployees);
 
 employeeForm.addEventListener('submit', saveEmployee);
+
+
+
+
+async function getShifts() {
+
+    const select = document.getElementById('id_turno');
+
+    select.replaceChildren(
+        new Option('Selecciona un horario', '')
+    );
+
+    const response = await sendDataToServer(
+        EMPLOYEE_ENDPOINTS.shifts,
+        {},
+        'GET'
+    );
+
+    if (response.status !== 'success') {
+
+        throw new Error(response.message);
+
+    }
+
+    const shifts = response.data.shifts;
+
+    shifts.forEach(shift => {
+
+        const entrada = shift.hora_entrada.slice(0, 5);
+        const salida = shift.hora_salida.slice(0, 5);
+
+        const nombre = `${shift.nombre} (${entrada} - ${salida})`;
+
+        select.add(
+            new Option(nombre, shift.id_turno)
+        );
+
+    });
+
+    return shifts.length > 0;
+}
+
 
 // Cargar empleados cuando se inicialice el módulo.
 getEmployees();

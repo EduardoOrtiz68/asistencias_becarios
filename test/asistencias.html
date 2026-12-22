@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Asistencia</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+  <div class="max-w-5xl mx-auto px-4 py-8 space-y-6">
+
+    <!-- ENCABEZADO: NOMBRE, ÁREA Y SELECTOR DE MES -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div id="avatar" class="h-14 w-14 rounded-2xl bg-brand-600 text-white font-bold text-xl flex items-center justify-center shadow-md shadow-brand-500/20 shrink-0">
+          MR
+        </div>
+        <div>
+          <h1 id="employee-name" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Cargando...
+          </h1>
+          <div class="flex flex-wrap items-center gap-2 mt-1">
+            <span id="employee-area" class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full">
+              Área
+            </span>
+            <span id="employee-shift" class="text-xs text-slate-500">
+              Horario base: 09:00 - 18:00
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTONES PARA CAMBIAR DE MES -->
+      <div class="flex items-center justify-between sm:justify-end gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200/70">
+        <button
+          id="prev-month-btn"
+          type="button"
+          aria-label="Mes anterior"
+          class="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white transition shadow-none hover:shadow-sm cursor-pointer"
+          title="Mes anterior"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        <div class="px-3 text-center min-w-[150px]">
+          <span id="current-month-label" class="block text-sm sm:text-base font-bold text-slate-800 capitalize">
+            Diciembre 2026
+          </span>
+          <button
+            id="today-btn"
+            type="button"
+            class="text-[11px] font-medium text-brand-600 hover:underline cursor-pointer"
+          >
+            Ir al mes actual
+          </button>
+        </div>
+
+        <button
+          id="next-month-btn"
+          type="button"
+          aria-label="Mes siguiente"
+          class="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white transition shadow-none hover:shadow-sm cursor-pointer"
+          title="Mes siguiente"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- TARJETAS DE HORAS TRABAJADAS (MES, QUINCENA, SEMANA) -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <!-- Horas del Mes -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm relative overflow-hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Este mes</span>
+          <span class="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </span>
+        </div>
+        <p id="hours-month" class="text-3xl font-bold text-slate-900 mt-3">0.0 h</p>
+        <p id="days-ontime-summary" class="text-xs text-slate-500 mt-1">0 días a tiempo</p>
+      </div>
+
+      <!-- Horas de la Quincena -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span id="fortnight-label" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Esta quincena</span>
+          <span class="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+        </div>
+        <p id="hours-fortnight" class="text-3xl font-bold text-slate-900 mt-3">0.0 h</p>
+        <p id="fortnight-range" class="text-xs text-slate-500 mt-1">Días 16 al 31</p>
+      </div>
+
+      <!-- Horas de la Semana -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Esta semana</span>
+          <span class="p-2 rounded-xl bg-amber-50 text-amber-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+        </div>
+        <p id="hours-week" class="text-3xl font-bold text-slate-900 mt-3">0.0 h</p>
+        <p id="week-range" class="text-xs text-slate-500 mt-1">Lun - Dom</p>
+      </div>
+    </section>
+
+    <!-- TABLA / LISTADO DE ASISTENCIA DIARIA -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Registro diario de asistencia</h2>
+          <p class="text-xs text-slate-500">Puntualidad, rango de horario, salida y total por día</p>
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span class="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full font-medium">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> A tiempo
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full font-medium">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span> Retardo
+          </span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200/70">
+              <th class="py-3.5 px-5 font-semibold">Día</th>
+              <th class="py-3.5 px-4 font-semibold">Puntualidad</th>
+              <th class="py-3.5 px-4 font-semibold">Rango de entrada</th>
+              <th class="py-3.5 px-4 font-semibold">Salida</th>
+              <th class="py-3.5 px-5 font-semibold text-right">Horas</th>
+            </tr>
+          </thead>
+          <tbody id="attendance-tbody" class="divide-y divide-slate-100 text-sm">
+            <!-- Filas generadas dinámicamente -->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="empty-state" class="hidden py-12 px-6 text-center">
+        <p class="text-slate-500 font-medium">No hay registros de asistencia para este mes.</p>
+        <p class="text-xs text-slate-400 mt-1">Usa los botones de navegación para consultar otro mes.</p>
+      </div>
+    </section>
+
+    <!-- VISOR OPCIONAL DEL JSON SIMULADO DEL BACKEND -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <button
+        id="toggle-json-btn"
+        type="button"
+        class="w-full px-5 sm:px-6 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 transition cursor-pointer"
+      >
+        <span class="text-xs sm:text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+          Ver JSON simulado del backend (mes seleccionado)
+        </span>
+        <span id="json-chevron" class="text-xs text-slate-400">Mostrar</span>
+      </button>
+      <div id="json-panel" class="hidden border-t border-slate-100 bg-slate-900 text-slate-100 p-4 overflow-x-auto">
+        <pre id="json-preview" class="text-xs leading-relaxed font-mono"></pre>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. JSON SIMULADO QUE ENVIARÍA TU BACKEND
+    // =========================================================================
+    const backendMockResponse = {
+      empleado: {
+        id: "EMP-1042",
+        nombre: "Mariana Ramírez",
+        area: "Desarrollo de Producto",
+        horarioBase: {
+          entrada: "09:00",
+          salida: "18:00",
+          toleranciaMinutos: 10
+        }
+      },
+      // Registros organizados por clave "YYYY-MM"
+      asistenciasPorMes: {
+        "2026-11": [
+          { fecha: "2026-11-23", entradaReal: "08:56", ventanaEntrada: "08:45 - 09:00", salida: "18:05", aTiempo: true },
+          { fecha: "2026-11-24", entradaReal: "09:02", ventanaEntrada: "08:50 - 09:05", salida: "18:00", aTiempo: true },
+          { fecha: "2026-11-25", entradaReal: "09:24", ventanaEntrada: "09:00 - 09:25", salida: "18:15", aTiempo: false },
+          { fecha: "2026-11-26", entradaReal: "08:55", ventanaEntrada: "08:45 - 09:00", salida: "18:00", aTiempo: true },
+          { fecha: "2026-11-27", entradaReal: "08:59", ventanaEntrada: "08:50 - 09:05", salida: "17:30", aTiempo: true }
+        ],
+        "2026-12": [
+          { fecha: "2026-12-01", entradaReal: "08:54", ventanaEntrada: "08:45 - 09:00", salida: "18:02", aTiempo: true },
+          { fecha: "2026-12-02", entradaReal: "09:01", ventanaEntrada: "08:50 - 09:05", salida: "18:00", aTiempo: true },
+          { fecha: "2026-12-03", entradaReal: "09:18", ventanaEntrada: "09:00 - 09:20", salida: "18:10", aTiempo: false },
+          { fecha: "2026-12-04", entradaReal: "08:52", ventanaEntrada: "08:45 - 09:00", salida: "17:45", aTiempo: true },
+          { fecha: "2026-12-07", entradaReal: "08:58", ventanaEntrada: "08:50 - 09:05", salida: "18:05", aTiempo: true },
+          { fecha: "2026-12-08", entradaReal: "08:55", ventanaEntrada: "08:45 - 09:00", salida: "18:00", aTiempo: true },
+          { fecha: "2026-12-09", entradaReal: "09:06", ventanaEntrada: "08:55 - 09:10", salida: "18:12", aTiempo: true },
+          { fecha: "2026-12-10", entradaReal: "09:27", ventanaEntrada: "09:00 - 09:30", salida: "18:00", aTiempo: false },
+          { fecha: "2026-12-11", entradaReal: "08:50", ventanaEntrada: "08:45 - 09:00", salida: "17:30", aTiempo: true },
+          { fecha: "2026-12-14", entradaReal: "08:57", ventanaEntrada: "08:50 - 09:05", salida: "18:04", aTiempo: true },
+          { fecha: "2026-12-15", entradaReal: "08:59", ventanaEntrada: "08:50 - 09:05", salida: "18:00", aTiempo: true },
+          { fecha: "2026-12-16", entradaReal: "09:03", ventanaEntrada: "08:55 - 09:05", salida: "18:08", aTiempo: true },
+          { fecha: "2026-12-17", entradaReal: "09:15", ventanaEntrada: "09:00 - 09:18", salida: "18:00", aTiempo: false },
+          { fecha: "2026-12-18", entradaReal: "08:53", ventanaEntrada: "08:45 - 09:00", salida: "17:40", aTiempo: true },
+          { fecha: "2026-12-21", entradaReal: "08:56", ventanaEntrada: "08:50 - 09:05", salida: "18:05", aTiempo: true },
+          { fecha: "2026-12-22", entradaReal: "08:58", ventanaEntrada: "08:50 - 09:05", salida: null, aTiempo: true } // Jornada en curso
+        ],
+        "2027-01": [
+          { fecha: "2027-01-04", entradaReal: "08:55", ventanaEntrada: "08:45 - 09:00", salida: "18:00", aTiempo: true },
+          { fecha: "2027-01-05", entradaReal: "09:00", ventanaEntrada: "08:50 - 09:05", salida: "18:02", aTiempo: true }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. UTILIDADES DE FECHA Y CÁLCULO DE HORAS
+    // =========================================================================
+    const now = new Date();
+    let activeYear = now.getFullYear();
+    let activeMonth = now.getMonth(); // 0-indexed (0 = Enero, 11 = Diciembre)
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function getMonthKey(year, monthIndex) {
+      return `${year}-${pad2(monthIndex + 1)}`;
+    }
+
+    function parseTimeToMinutes(hhmm) {
+      if (!hhmm) return null;
+      const [h, m] = hhmm.split(":").map(Number);
+      return h * 60 + m;
+    }
+
+    // Calcula horas trabajadas en un día (si no hay salida aún, calcula hasta la hora actual si es hoy)
+    function calcDailyHours(record) {
+      const startMin = parseTimeToMinutes(record.entradaReal);
+      if (startMin === null) return 0;
+
+      let endMin = parseTimeToMinutes(record.salida);
+      const [y, m, d] = record.fecha.split("-").map(Number);
+      const isToday =
+        y === now.getFullYear() &&
+        m - 1 === now.getMonth() &&
+        d === now.getDate();
+
+      if (endMin === null && isToday) {
+        endMin = now.getHours() * 60 + now.getMinutes();
+      }
+      if (endMin === null || endMin <= startMin) return 0;
+
+      return Math.max(0, (endMin - startMin) / 60);
+    }
+
+    function formatDayLabel(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      const weekday = dateObj.toLocaleDateString("es-MX", { weekday: "short" }).replace(".", "");
+      const monthShort = dateObj.toLocaleDateString("es-MX", { month: "short" }).replace(".", "");
+      return {
+        primary: `${weekday.charAt(0).toUpperCase() + weekday.slice(1)} ${pad2(d)}`,
+        secondary: `${monthShort} ${y}`
+      };
+    }
+
+    // Rango de lunes a domingo para una fecha dada
+    function getWeekBounds(dateObj) {
+      const copy = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const dayOfWeek = copy.getDay(); // 0 = Dom, 1 = Lun...
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const monday = new Date(copy);
+      monday.setDate(copy.getDate() + diffToMonday);
+
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+
+      return { monday, sunday };
+    }
+
+    function toComparableDate(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      return new Date(y, m - 1, d).getTime();
+    }
+
+    // =========================================================================
+    // 3. RENDERIZADO PRINCIPAL
+    // =========================================================================
+    function renderHeader() {
+      const { empleado } = backendMockResponse;
+      const initials = empleado.nombre
+        .split(" ")
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase();
+
+      document.getElementById("avatar").textContent = initials;
+      document.getElementById("employee-name").textContent = empleado.nombre;
+      document.getElementById("employee-area").textContent = empleado.area;
+      document.getElementById("employee-shift").textContent =
+        `Horario base: ${empleado.horarioBase.entrada} - ${empleado.horarioBase.salida} (tol. ${empleado.horarioBase.toleranciaMinutos} min)`;
+
+      const labelDate = new Date(activeYear, activeMonth, 1);
+      document.getElementById("current-month-label").textContent =
+        labelDate.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+    }
+
+    function renderDashboard() {
+      renderHeader();
+
+      const key = getMonthKey(activeYear, activeMonth);
+      const records = backendMockResponse.asistenciasPorMes[key] || [];
+
+      // --- Cálculo de horas: Mes, Quincena y Semana ---
+      const refDate =
+        activeYear === now.getFullYear() && activeMonth === now.getMonth()
+          ? now
+          : new Date(activeYear, activeMonth, 15);
+
+      const isFirstFortnight = refDate.getDate() <= 15;
+      const lastDayOfMonth = new Date(activeYear, activeMonth + 1, 0).getDate();
+      const fortnightStartDay = isFirstFortnight ? 1 : 16;
+      const fortnightEndDay = isFirstFortnight ? 15 : lastDayOfMonth;
+
+      document.getElementById("fortnight-label").textContent =
+        isFirstFortnight ? "1.ª Quincena" : "2.ª Quincena";
+      document.getElementById("fortnight-range").textContent =
+        `Días ${fortnightStartDay} al ${fortnightEndDay}`;
+
+      const { monday, sunday } = getWeekBounds(refDate);
+      document.getElementById("week-range").textContent =
+        `${monday.getDate()} ${monday.toLocaleDateString("es-MX", { month: "short" })} – ${sunday.getDate()} ${sunday.toLocaleDateString("es-MX", { month: "short" })}`;
+
+      let totalMonthHours = 0;
+      let totalFortnightHours = 0;
+      let totalWeekHours = 0;
+      let onTimeCount = 0;
+
+      const weekStartMs = monday.getTime();
+      const weekEndMs = sunday.getTime();
+
+      records.forEach((rec) => {
+        const hrs = calcDailyHours(rec);
+        totalMonthHours += hrs;
+        if (rec.aTiempo) onTimeCount++;
+
+        const dayNum = Number(rec.fecha.split("-")[2]);
+        if (dayNum >= fortnightStartDay && dayNum <= fortnightEndDay) {
+          totalFortnightHours += hrs;
+        }
+
+        const recMs = toComparableDate(rec.fecha);
+        if (recMs >= weekStartMs && recMs <= weekEndMs) {
+          totalWeekHours += hrs;
+        }
+      });
+
+      document.getElementById("hours-month").textContent = `${totalMonthHours.toFixed(1)} h`;
+      document.getElementById("hours-fortnight").textContent = `${totalFortnightHours.toFixed(1)} h`;
+      document.getElementById("hours-week").textContent = `${totalWeekHours.toFixed(1)} h`;
+      document.getElementById("days-ontime-summary").textContent =
+        records.length > 0
+          ? `${onTimeCount} de ${records.length} días a tiempo`
+          : "Sin registros";
+
+      // --- Renderizado de filas ---
+      const tbody = document.getElementById("attendance-tbody");
+      const emptyState = document.getElementById("empty-state");
+      tbody.innerHTML = "";
+
+      if (records.length === 0) {
+        emptyState.classList.remove("hidden");
+      } else {
+        emptyState.classList.add("hidden");
+
+        // Ordenar del día más reciente al más antiguo
+        const sorted = [...records].sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+        sorted.forEach((rec) => {
+          const hrs = calcDailyHours(rec);
+          const dayInfo = formatDayLabel(rec.fecha);
+
+          const badge = rec.aTiempo
+            ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> A tiempo
+               </span>`
+            : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/70">
+                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Retardo
+               </span>`;
+
+          const exitText = rec.salida
+            ? `<span class="font-medium text-slate-700">${rec.salida}</span>`
+            : `<span class="inline-flex items-center gap-1 text-xs font-medium text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md">En curso</span>`;
+
+          const tr = document.createElement("tr");
+          tr.className = "hover:bg-slate-50/90 transition";
+          tr.innerHTML = `
+            <td class="py-3.5 px-5 whitespace-nowrap">
+              <div class="font-semibold text-slate-900">${dayInfo.primary}</div>
+              <div class="text-xs text-slate-400">${dayInfo.secondary}</div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              ${badge}
+              <div class="text-[11px] text-slate-400 mt-0.5">Marcación: ${rec.entradaReal}</div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-slate-700 font-medium">
+              ${rec.ventanaEntrada}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              ${exitText}
+            </td>
+            <td class="py-3.5 px-5 whitespace-nowrap text-right font-bold text-slate-800">
+              ${hrs.toFixed(1)} h
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // --- Actualizar JSON simulado del mes ---
+      document.getElementById("json-preview").textContent = JSON.stringify(
+        {
+          empleado: backendMockResponse.empleado,
+          mes: key,
+          registros: records
+        },
+        null,
+        2
+      );
+    }
+
+    // =========================================================================
+    // 4. EVENTOS DE NAVEGACIÓN Y VISOR JSON
+    // =========================================================================
+    document.getElementById("prev-month-btn").addEventListener("click", () => {
+      activeMonth--;
+      if (activeMonth < 0) {
+        activeMonth = 11;
+        activeYear--;
+      }
+      renderDashboard();
+    });
+
+    document.getElementById("next-month-btn").addEventListener("click", () => {
+      activeMonth++;
+      if (activeMonth > 11) {
+        activeMonth = 0;
+        activeYear++;
+      }
+      renderDashboard();
+    });
+
+    document.getElementById("today-btn").addEventListener("click", () => {
+      activeYear = now.getFullYear();
+      activeMonth = now.getMonth();
+      renderDashboard();
+    });
+
+    document.getElementById("toggle-json-btn").addEventListener("click", () => {
+      const panel = document.getElementById("json-panel");
+      const label = document.getElementById("json-chevron");
+      const isHidden = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden");
+      label.textContent = isHidden ? "Ocultar" : "Mostrar";
+    });
+
+    // Render inicial automático en el mes actual
+    renderDashboard();
+  </script>
+</body>
+</html>

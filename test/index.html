@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reloj Checador - QR y Credenciales</title>
+  <!-- Respaldo ligero para leer QR en navegadores sin BarcodeDetector -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+
+      --waiting-color: #2563eb;
+      --waiting-bg: #eff6ff;
+      --waiting-border: #bfdbfe;
+
+      --success-color: #15803d;
+      --success-bg: #f0fdf4;
+      --success-border: #bbf7d0;
+
+      --error-color: #b91c1c;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+    }
+
+    .attendance-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card-bg);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Reloj checador */
+    .clock-header {
+      text-align: center;
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .clock-time {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .clock-date {
+      margin-top: 4px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: capitalize;
+    }
+
+    /* Pestañas principales */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #f1f5f9;
+      padding: 6px;
+      border-radius: 14px;
+      margin-bottom: 22px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 11px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--text-main);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Sección de estado */
+    .status-box {
+      display: none;
+      text-align: center;
+      padding: 20px 16px;
+      border-radius: 18px;
+      border: 1px solid var(--waiting-border);
+      background: var(--waiting-bg);
+      margin-bottom: 18px;
+      transition: all 0.25s ease;
+    }
+
+    .status-box.visible {
+      display: block;
+    }
+
+    .status-box[data-state="registrada"] {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+    }
+
+    .status-box[data-state="error"] {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 12px;
+      background: #ffffff;
+      color: var(--waiting-color);
+    }
+
+    .status-box[data-state="registrada"] .status-badge {
+      color: var(--success-color);
+    }
+
+    .status-box[data-state="error"] .status-badge {
+      color: var(--error-color);
+    }
+
+    .status-visual {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #ffffff;
+    }
+
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 4px solid rgba(37, 99, 235, 0.2);
+      border-top-color: var(--waiting-color);
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+
+    .status-icon {
+      display: none;
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .status-box[data-state="registrada"] .spinner,
+    .status-box[data-state="error"] .spinner {
+      display: none;
+    }
+
+    .status-box[data-state="registrada"] .status-icon {
+      display: block;
+      color: var(--success-color);
+    }
+
+    .status-box[data-state="error"] .status-icon {
+      display: block;
+      color: var(--error-color);
+    }
+
+    .status-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .status-box[data-state="registrada"] .status-title {
+      color: var(--success-color);
+    }
+
+    .status-box[data-state="error"] .status-title {
+      color: var(--error-color);
+    }
+
+    .status-subtitle {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    /* Cámara y QR */
+    .qr-actions {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, opacity 0.2s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover {
+      background: #cbd5e1;
+    }
+
+    .camera-wrapper {
+      display: none;
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #0f172a;
+      aspect-ratio: 4 / 3;
+      margin-bottom: 12px;
+      border: 2px solid var(--border-color);
+    }
+
+    .camera-wrapper.active {
+      display: block;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .scan-frame {
+      position: absolute;
+      inset: 18%;
+      border: 2px dashed rgba(255, 255, 255, 0.85);
+      border-radius: 12px;
+      pointer-events: none;
+    }
+
+    .detected-url-box {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 12px;
+      word-break: break-all;
+    }
+
+    /* Formulario de credenciales */
+    .form-group {
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text-main);
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <main class="attendance-card">
+    <!-- Reloj en tiempo real -->
+    <header class="clock-header" aria-label="Hora y fecha actual">
+      <div class="clock-time" id="clockTime">--:--:--</div>
+      <div class="clock-date" id="clockDate">Cargando fecha...</div>
+    </header>
+
+    <!-- Pestañas excluyentes -->
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" id="tabQrBtn" role="tab" aria-selected="true" onclick="switchTab('qr')">
+        Escanear Código QR
+      </button>
+      <button type="button" class="tab-btn" id="tabCredBtn" role="tab" aria-selected="false" onclick="switchTab('credentials')">
+        Ingresar con Credenciales
+      </button>
+    </div>
+
+    <!-- TAB 1: SOLO ESCÁNER QR (y su estado al escanear/enviar) -->
+    <section class="tab-panel active" id="panelQr" role="tabpanel">
+      <section class="status-box" id="statusBoxQr" data-state="esperando" aria-live="polite">
+        <span class="status-badge" id="statusBadgeQr">En espera</span>
+        <div class="status-visual">
+          <div class="spinner" aria-hidden="true"></div>
+          <span class="status-icon" id="statusIconQr" aria-hidden="true"></span>
+        </div>
+        <h1 class="status-title" id="statusTitleQr">Esperando registro...</h1>
+        <p class="status-subtitle" id="statusSubtitleQr">Enviando solicitud al enlace del código QR...</p>
+      </section>
+
+      <div class="qr-actions">
+        <button type="button" class="btn-primary" id="openCameraBtn" onclick="startQrScanner()">
+          Abrir cámara y escanear QR
+        </button>
+        <button type="button" class="btn-secondary" id="stopCameraBtn" onclick="stopQrScanner()" style="display: none;">
+          Detener
+        </button>
+      </div>
+
+      <div class="camera-wrapper" id="cameraWrapper">
+        <video id="qrVideo" playsinline muted></video>
+        <div class="scan-frame" aria-hidden="true"></div>
+      </div>
+
+      <canvas id="qrCanvas" style="display: none;"></canvas>
+
+      <div class="detected-url-box" id="detectedUrlBox">
+        Enlace detectado: <strong>Ninguno aún</strong>
+      </div>
+    </section>
+
+    <!-- TAB 2: SOLO CREDENCIALES DEL USUARIO (y su estado al enviar) -->
+    <section class="tab-panel" id="panelCredentials" role="tabpanel">
+      <section class="status-box" id="statusBoxCred" data-state="esperando" aria-live="polite">
+        <span class="status-badge" id="statusBadgeCred">En espera</span>
+        <div class="status-visual">
+          <div class="spinner" aria-hidden="true"></div>
+          <span class="status-icon" id="statusIconCred" aria-hidden="true"></span>
+        </div>
+        <h2 class="status-title" id="statusTitleCred">Esperando registro...</h2>
+        <p class="status-subtitle" id="statusSubtitleCred">Validando tus credenciales...</p>
+      </section>
+
+      <form id="credentialsForm" onsubmit="handleCredentialsSubmit(event)">
+        <div class="form-group">
+          <label for="credUsername">Usuario o código de empleado</label>
+          <input type="text" id="credUsername" name="username" placeholder="Ej. emp001" required />
+        </div>
+
+        <div class="form-group">
+          <label for="credPassword">Contraseña</label>
+          <input type="password" id="credPassword" name="password" placeholder="••••••••" required />
+        </div>
+
+        <button type="submit" class="btn-primary">
+          Registrar entrada con credenciales
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    let activeTab = "qr";
+    let activeLoadingRequests = 0;
+    let videoStream = null;
+    let scanAnimationId = null;
+    let isHandlingQr = false;
+
+    /**
+     * Actualiza el reloj y la fecha en pantalla cada segundo.
+     */
+    function updateClock() {
+      const now = new Date();
+      const timeEl = document.getElementById("clockTime");
+      const dateEl = document.getElementById("clockDate");
+
+      if (timeEl) {
+        timeEl.textContent = now.toLocaleTimeString("es-MX", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        });
+      }
+
+      if (dateEl) {
+        dateEl.textContent = now.toLocaleDateString("es-MX", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric"
+        });
+      }
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    function setLoadingState(shouldShow) {
+      const loadingElement = document.getElementById("loading");
+      if (!loadingElement) return;
+
+      if (shouldShow) {
+        activeLoadingRequests += 1;
+        loadingElement.style.display = "block";
+      } else {
+        activeLoadingRequests = Math.max(0, activeLoadingRequests - 1);
+        if (activeLoadingRequests === 0) {
+          loadingElement.style.display = "none";
+        }
+      }
+    }
+
+    async function sendDataToServer(url, data = {}, method = "POST", loading = true) {
+      const useLoading = Boolean(loading);
+      if (useLoading) {
+        setLoadingState(true);
+      }
+
+      try {
+        const fetchOptions = {
+          method,
+          headers: {
+            "Content-Type": "application/json"
+          }
+        };
+
+        if (method.toUpperCase() !== "GET" && method.toUpperCase() !== "HEAD") {
+          fetchOptions.body = JSON.stringify(data);
+        }
+
+        const response = await fetch(url, fetchOptions);
+
+        let payload = null;
+        try {
+          payload = await response.json();
+        } catch {
+          payload = null;
+        }
+
+        if (!response.ok) {
+          return payload ?? {
+            status: "error",
+            data: {},
+            message: `Error HTTP ${response.status}`,
+            error: response.statusText || "HTTP_ERROR"
+          };
+        }
+
+        if (!payload || typeof payload !== "object") {
+          return {
+            status: "error",
+            data: {},
+            message: "La respuesta del servidor no es un JSON válido",
+            error: "INVALID_JSON"
+          };
+        }
+
+        return payload;
+      } catch (err) {
+        return {
+          status: "error",
+          data: {},
+          message: "No se pudo comunicar con el servidor",
+          error: err instanceof Error ? err.message : String(err)
+        };
+      } finally {
+        if (useLoading) {
+          setLoadingState(false);
+        }
+      }
+    }
+
+    /**
+     * Actualiza el estado ("esperando", "registrada", "error") en el tab indicado
+     * (por defecto en el tab activo). Si showBox es false, oculta el recuadro de estado.
+     */
+    function setAttendanceState(state, customMessage = "", targetTab = activeTab, showBox = true) {
+      const suffix = targetTab === "credentials" ? "Cred" : "Qr";
+      const box = document.getElementById(`statusBox${suffix}`);
+      const badge = document.getElementById(`statusBadge${suffix}`);
+      const icon = document.getElementById(`statusIcon${suffix}`);
+      const title = document.getElementById(`statusTitle${suffix}`);
+      const subtitle = document.getElementById(`statusSubtitle${suffix}`);
+
+      if (!box) return;
+
+      box.classList.toggle("visible", Boolean(showBox));
+      box.setAttribute("data-state", state);
+
+      if (state === "registrada") {
+        badge.textContent = "Confirmado";
+        icon.textContent = "✓";
+        title.textContent = "entrada registrada";
+        subtitle.textContent = customMessage || "Tu entrada se registró correctamente.";
+      } else if (state === "error") {
+        badge.textContent = "Error";
+        icon.textContent = "✕";
+        title.textContent = "entrada no registrada prueba de nuevo";
+        subtitle.textContent = customMessage || "No se pudo registrar la entrada. Intenta de nuevo.";
+      } else {
+        badge.textContent = "En espera";
+        icon.textContent = "";
+        title.textContent = "Esperando registro...";
+        subtitle.textContent = customMessage || "Procesando solicitud, por favor espera...";
+      }
+    }
+
+    /**
+     * Alterna entre el tab de QR y el tab de Credenciales mostrando solo uno a la vez.
+     */
+    function switchTab(tabName) {
+      activeTab = tabName === "credentials" ? "credentials" : "qr";
+      const isQr = activeTab === "qr";
+
+      document.getElementById("tabQrBtn").classList.toggle("active", isQr);
+      document.getElementById("tabQrBtn").setAttribute("aria-selected", String(isQr));
+
+      document.getElementById("tabCredBtn").classList.toggle("active", !isQr);
+      document.getElementById("tabCredBtn").setAttribute("aria-selected", String(!isQr));
+
+      document.getElementById("panelQr").classList.toggle("active", isQr);
+      document.getElementById("panelCredentials").classList.toggle("active", !isQr);
+
+      if (!isQr) {
+        stopQrScanner();
+      }
+    }
+
+    async function startQrScanner() {
+      if (isHandlingQr) return;
+
+      const cameraWrapper = document.getElementById("cameraWrapper");
+      const video = document.getElementById("qrVideo");
+      const openBtn = document.getElementById("openCameraBtn");
+      const stopBtn = document.getElementById("stopCameraBtn");
+
+      try {
+        stopQrScanner();
+        setAttendanceState("esperando", "", "qr", false);
+
+        videoStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+
+        video.srcObject = videoStream;
+        await video.play();
+
+        cameraWrapper.classList.add("active");
+        openBtn.style.display = "none";
+        stopBtn.style.display = "block";
+
+        const hasNativeDetector = "BarcodeDetector" in window;
+        const detector = hasNativeDetector
+          ? new window.BarcodeDetector({ formats: ["qr_code"] })
+          : null;
+
+        const scanFrame = async () => {
+          if (!videoStream || isHandlingQr) return;
+
+          if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            let rawValue = null;
+
+            if (detector) {
+              try {
+                const barcodes = await detector.detect(video);
+                if (barcodes.length > 0 && barcodes[0].rawValue) {
+                  rawValue = barcodes[0].rawValue.trim();
+                }
+              } catch {
+                // Reintenta en el siguiente cuadro
+              }
+            } else if (typeof window.jsQR === "function") {
+              const canvas = document.getElementById("qrCanvas");
+              const ctx = canvas.getContext("2d", { willReadFrequently: true });
+              canvas.width = video.videoWidth;
+              canvas.height = video.videoHeight;
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const code = window.jsQR(imageData.data, imageData.width, imageData.height);
+              if (code && code.data) {
+                rawValue = code.data.trim();
+              }
+            }
+
+            if (rawValue) {
+              await onQrLinkDetected(rawValue);
+              return;
+            }
+          }
+
+          scanAnimationId = requestAnimationFrame(scanFrame);
+        };
+
+        scanAnimationId = requestAnimationFrame(scanFrame);
+      } catch {
+        setAttendanceState(
+          "error",
+          "No se pudo acceder a la cámara. Revisa los permisos o usa HTTPS.",
+          "qr",
+          true
+        );
+      }
+    }
+
+    function stopQrScanner() {
+      if (scanAnimationId) {
+        cancelAnimationFrame(scanAnimationId);
+        scanAnimationId = null;
+      }
+
+      if (videoStream) {
+        videoStream.getTracks().forEach((track) => track.stop());
+        videoStream = null;
+      }
+
+      const video = document.getElementById("qrVideo");
+      if (video) {
+        video.srcObject = null;
+      }
+
+      const cameraWrapper = document.getElementById("cameraWrapper");
+      const openBtn = document.getElementById("openCameraBtn");
+      const stopBtn = document.getElementById("stopCameraBtn");
+
+      if (cameraWrapper) cameraWrapper.classList.remove("active");
+      if (openBtn) openBtn.style.display = "block";
+      if (stopBtn) stopBtn.style.display = "none";
+    }
+
+    async function onQrLinkDetected(qrLink) {
+      if (isHandlingQr) return;
+      isHandlingQr = true;
+      stopQrScanner();
+
+      const urlBox = document.getElementById("detectedUrlBox");
+      urlBox.innerHTML = `Enlace detectado: <strong>${escapeHtml(qrLink)}</strong>`;
+
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(qrLink);
+        if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+          throw new Error("Protocolo no permitido");
+        }
+      } catch {
+        setAttendanceState("error", "El código QR no contiene un enlace válido.", "qr", true);
+        isHandlingQr = false;
+        return;
+      }
+
+      setAttendanceState("esperando", "Enviando solicitud al enlace del código QR...", "qr", true);
+
+      const apiResponse = await sendDataToServer(
+        parsedUrl.toString(),
+        { source: "qr_scanner", scanned_at: new Date().toISOString() },
+        "POST",
+        true
+      );
+
+      if (apiResponse && apiResponse.status === "success") {
+        setAttendanceState("registrada", apiResponse.message || "Entrada registrada con QR.", "qr", true);
+      } else {
+        setAttendanceState(
+          "error",
+          apiResponse?.message || "No se pudo registrar la entrada desde el QR.",
+          "qr",
+          true
+        );
+      }
+
+      isHandlingQr = false;
+    }
+
+    function handleCredentialsSubmit(event) {
+      event.preventDefault();
+      const username = document.getElementById("credUsername").value.trim();
+      const password = document.getElementById("credPassword").value;
+
+      setAttendanceState("esperando", `Validando credenciales de ${username}...`, "credentials", true);
+
+      // Conecta aquí tu petición con credenciales cuando estés listo
+      console.log("Credenciales listas para procesar:", { username, password });
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

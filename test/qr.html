@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de QR - Registrar Entrada</title>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+    }
+
+    .card {
+      width: 100%;
+      max-width: 450px;
+      background: var(--card-bg);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--primary);
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .result-box {
+      margin-top: 22px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-color);
+      text-align: center;
+      display: none;
+    }
+
+    .result-box.visible {
+      display: block;
+    }
+
+    .link-preview {
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      word-break: break-all;
+      margin-bottom: 16px;
+      color: var(--text-main);
+    }
+
+    .qr-wrapper {
+      display: inline-flex;
+      padding: 14px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+    }
+
+    canvas {
+      display: block;
+    }
+
+    .mode-note {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .error-msg {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #b91c1c;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Generador de QR de Entrada</h1>
+    <p class="subtitle">Escribe el nombre de usuario para generar su enlace y código QR.</p>
+
+    <form id="qrForm" onsubmit="handleGenerateQr(event)">
+      <div class="form-group">
+        <label for="usernameInput">Nombre de usuario</label>
+        <input
+          type="text"
+          id="usernameInput"
+          placeholder="Ej. juan.perez"
+          autocomplete="off"
+          required
+        />
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="includeHttpCheck" />
+        Anteponer <code>http://</code> para que lectores lo reconozcan como URL web
+      </label>
+
+      <button type="submit" class="btn-primary">Generar código QR</button>
+      <p class="error-msg" id="errorMsg"></p>
+    </form>
+
+    <section class="result-box" id="resultBox" aria-live="polite">
+      <div class="link-preview" id="linkPreview"></div>
+      <div class="qr-wrapper">
+        <canvas id="qrCanvas" width="210" height="210"></canvas>
+      </div>
+      <p class="mode-note" id="modeNote"></p>
+    </section>
+  </main>
+
+  <script>
+    const BASE_PATH = "localhost:registar_entrada/";
+
+    // Lista de CDNs para intentar cargar qrcode.min.js en orden
+    const QR_CDNS = [
+      "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js",
+      "https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js",
+      "https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js"
+    ];
+
+    function loadScriptWithFallback(urls) {
+      return new Promise((resolve) => {
+        let index = 0;
+
+        function tryNext() {
+          if (typeof window.QRCode !== "undefined") {
+            resolve(true);
+            return;
+          }
+          if (index >= urls.length) {
+            resolve(false);
+            return;
+          }
+
+          const script = document.createElement("script");
+          script.src = urls[index++];
+          script.async = true;
+          script.onload = () => resolve(typeof window.QRCode !== "undefined");
+          script.onerror = tryNext;
+          document.head.appendChild(script);
+        }
+
+        tryNext();
+      });
+    }
+
+    const qrLibraryPromise = loadScriptWithFallback(QR_CDNS);
+
+    /**
+     * Renderizado de respaldo usando servicio de imagen QR si ningún CDN cargó,
+     * o aviso claro si tampoco hay red para imágenes externas.
+     */
+    async function renderQrCode(canvas, text) {
+      const loaded = await qrLibraryPromise;
+
+      if (loaded && typeof window.QRCode !== "undefined" && typeof window.QRCode.toCanvas === "function") {
+        await window.QRCode.toCanvas(canvas, text, {
+          width: 210,
+          margin: 2,
+          color: {
+            dark: "#0f172a",
+            light: "#ffffff"
+          }
+        });
+        return "Generado con librería local en canvas";
+      }
+
+      // Respaldo mediante API pública de imagen QR
+      return new Promise((resolve, reject) => {
+        const ctx = canvas.getContext("2d");
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 10, 10, canvas.width - 20, canvas.height - 20);
+          resolve("Generado con respaldo de imagen QR");
+        };
+        img.onerror = () => reject(new Error("Sin conexión o bloqueado por red"));
+        img.src = `https://api.qrserver.com/v1/create-qr-code/?size=210x210&margin=6&data=${encodeURIComponent(text)}`;
+      });
+    }
+
+    function buildEntryLink(rawUsername, includeHttp = false) {
+      const cleanUser = encodeURIComponent(rawUsername.trim());
+      const combined = `${BASE_PATH}${cleanUser}`;
+      return includeHttp ? `http://${combined}` : combined;
+    }
+
+    async function handleGenerateQr(event) {
+      event.preventDefault();
+
+      const input = document.getElementById("usernameInput");
+      const includeHttp = document.getElementById("includeHttpCheck").checked;
+      const errorMsg = document.getElementById("errorMsg");
+      const resultBox = document.getElementById("resultBox");
+      const linkPreview = document.getElementById("linkPreview");
+      const modeNote = document.getElementById("modeNote");
+      const canvas = document.getElementById("qrCanvas");
+
+      errorMsg.textContent = "";
+      modeNote.textContent = "";
+      const username = input.value.trim();
+
+      if (!username) {
+        errorMsg.textContent = "Por favor escribe un nombre de usuario.";
+        resultBox.classList.remove("visible");
+        return;
+      }
+
+      const generatedLink = buildEntryLink(username, includeHttp);
+      linkPreview.textContent = generatedLink;
+
+      try {
+        const sourceUsed = await renderQrCode(canvas, generatedLink);
+        modeNote.textContent = sourceUsed;
+        resultBox.classList.add("visible");
+      } catch {
+        errorMsg.textContent =
+          "No se pudo cargar la librería de QR ni el respaldo. Revisa tu conexión a internet o si tu red bloquea sitios externos.";
+        resultBox.classList.remove("visible");
+      }
+    }
+  </script>
+</body>
+</html>

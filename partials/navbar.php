@@ -1,0 +1,57 @@
+<!--estilos de iconos de flaticon-->
+<link rel="stylesheet" href="https://cdn-uicons.flaticon.com/2.6.0/uicons-regular-rounded/css/uicons-regular-rounded.css">
+<link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-regular-rounded/css/uicons-regular-rounded.css">
+
+
+<!--estilos globales que se usaran en toda la web-->
+<link rel="stylesheet" href="../../../public/css/panel.css?v=1.2">
+<script src="../../../public/js/send_to_server.js?v=1.2"></script>
+<script src="../../../public/js/styles.js?v=1.2"></script>
+
+
+<header class="topbar">
+    <div class="topbar-left">
+        <button type="button" id="toggleSidebar" class="sidebar-toggle" aria-label="Abrir o cerrar menú">
+            <i class="fi fi-rr-menu-burger"></i>
+        </button>
+
+        <div class="brand">
+            <img
+                src="../../../public/img/bravo-logo.png"
+                alt="Bravo Montacargas"
+            >
+            <span>Portal de colaboradores</span>
+        </div>
+    </div>
+
+    <nav>
+        <a href="dashboard.php" class="active">
+            Mi asistencia
+        </a>
+    </nav>
+</header>
+
+<div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+        <nav class="sidebar-nav">
+            <a href="../../../modules/employees/views/employees.php" class="sidebar-link" title="Empleados">
+                <i class="fi fi-rr-users"></i>
+                <span class="link-text">Empleados</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <a href="../../../config/logout.php" class="sidebar-link logout-link" title="Salir">
+                <i class="fi fi-rr-sign-out-alt"></i>
+                <span class="link-text">Salir</span>
+            </a>
+        </div>
+    </aside>
+
+<!--
+    NO CIERRES ESTE DIV YA QUE SERA CONCATENADO CON OTRON
+    OTORS ESTILOS Y CONTENIDO DE PHP EN LAS WEBS. 
+    SI CIERRAS ESTE DIV SE ARRUINARA LA VISTA EN TODAS LAS WEBS
+-->
+
+   

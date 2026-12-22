@@ -14,3 +14,5 @@ QUINCENA, MES
 
 
 ESCANEAR CODIGO QR->se abre una web->la web envia una peticion unica al backend
+
+el admin vera en el panel cuantos ya pusieron su salida y ella deberia aceptarlas

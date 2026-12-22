@@ -1,0 +1,30 @@
+.schedules { display: flex; flex-direction: column; gap: 22px; }
+.schedules .schedule-header { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.schedules .schedule-header h1 { margin: 0 0 4px; font-size: 28px; color: #171717; }
+.schedules .schedule-header p { margin: 0; color: #6b7280; font-size: 14px; }
+.schedule-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.schedules .btn-primary, .schedule-modal .btn-primary { background: #b50925; color: #fff; border-color: #b50925; }
+.schedules .btn-primary:hover, .schedule-modal .btn-primary:hover { background: #8d0019; }
+.schedule-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+.schedule-stat { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; display: grid; gap: 8px; }
+.schedule-stat span { font-size: 13px; color: #6b7280; }
+.schedule-stat strong { font-size: 30px; color: #171717; }
+.schedules .card { min-width: 0; }
+.schedules .card-header { flex-wrap: wrap; gap: 12px; }
+.schedules .table-container { overflow-x: auto; }
+.schedules .data-table td { white-space: nowrap; }
+.schedule-actions input, .schedule-actions select { background: white; border: 1px solid #d1d5db; padding: 9px 12px; border-radius: 7px; font: inherit; font-size: 13px; color: #171717; }
+.schedule-badge { display: inline-flex; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+.schedule-current { color: #087443; background: #e3f7ec; }
+.schedule-ended { color: #545454; background: #eee; }
+.schedule-future { color: #754b00; background: #fff1d1; }
+.schedule-modal { width: min(520px, calc(100% - 32px)); max-width: 520px; }
+.schedule-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.schedule-form-grid input { width: 100%; min-width: 0; }
+.schedule-help { color: #6b7280; font-size: 13px; line-height: 1.5; }
+.schedules #scheduleMessage:empty, .schedule-modal .form-error:empty { display: none; }
+@media (max-width: 640px) {
+    .schedule-stats { grid-template-columns: 1fr; gap: 8px; }
+    .schedule-form-grid { grid-template-columns: 1fr; gap: 0; }
+    .schedule-actions input, .schedule-actions select { width: 100%; }
+}

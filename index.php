@@ -1326,7 +1326,7 @@ let isHandlingQr = false;
 // Este endpoint debe implementarse en PHP.
 // No se envían solicitudes a URLs arbitrarias.
 
-const API_ASISTENCIA = "registrar_asistencia.php";
+const API_ASISTENCIA = "modules/employees/apis/check_record.php";
 
 
 // ==========================================
@@ -1530,26 +1530,34 @@ async function registrarAsistencia(datos) {
             API_ASISTENCIA,
             {
                 method: "POST",
-
                 headers: {
-                    "Content-Type":
-                        "application/json"
+                    "Content-Type": "application/json"
                 },
-
                 credentials: "same-origin",
-
                 body: JSON.stringify(datos)
             }
         );
 
-        const resultado = await respuesta.json();
+        // Obtener la respuesta original del servidor.
+        const texto = await respuesta.text();
 
-        if (!respuesta.ok) {
-            throw new Error(
-                resultado.message ||
-                resultado.mensaje ||
-                "No se pudo registrar."
-            );
+        console.log("URL:", respuesta.url);
+        console.log("Código HTTP:", respuesta.status);
+        console.log("Respuesta del servidor:", texto);
+
+        let resultado;
+
+        try {
+
+            resultado = JSON.parse(texto);
+
+        } catch (error) {
+
+            return {
+                status: "error",
+                message: "El servidor devolvió una respuesta inválida."
+            };
+
         }
 
         return resultado;
@@ -1562,10 +1570,7 @@ async function registrarAsistencia(datos) {
         };
 
     }
-
 }
-
-
 // ==========================================
 // INICIAR CÁMARA
 // ==========================================

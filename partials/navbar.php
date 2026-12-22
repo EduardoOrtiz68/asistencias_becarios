@@ -38,6 +38,10 @@
                 <i class="fi fi-rr-users"></i>
                 <span class="link-text">Empleados</span>
             </a>
+            <a href="../../../modules/schedules/views/index.php" class="sidebar-link" title="Empleados">
+                <i class="fi fi-rr-clock"></i>
+                Horarios
+            </a>
         </nav>
 
         <div class="sidebar-footer">

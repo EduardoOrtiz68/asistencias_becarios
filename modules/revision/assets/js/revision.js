@@ -3,7 +3,8 @@
 
     const API = {
         employees: '../apis/get_employees.php',
-        review: '../apis/get_review.php'
+        review: '../apis/get_review.php',
+        update: '../apis/update_attendance.php'
     };
     const el = id => document.getElementById(id);
     const set = (id, value) => { el(id).textContent = value; };
@@ -20,6 +21,8 @@
     let current = null;
     let request = 0;
     let controller = null;
+    let editing = null;
+    let savingAdjustment = false;
 
     const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const initials = name => name.trim().split(/\s+/).slice(0, 2).map(s => s.charAt(0)).join('').toUpperCase();
@@ -174,7 +177,7 @@
         if (!data.historial.length) {
             const row = table.insertRow();
             const td = row.insertCell();
-            td.colSpan = 6;
+            td.colSpan = 7;
             td.className = 'rv-muted rv-no-rows';
             td.textContent = 'No hay llegadas en el intervalo seleccionado.';
         }
@@ -186,6 +189,10 @@
                 row.insertCell().textContent = text;
             }
             row.insertCell().append(badge(record.estado));
+            const edit = create('button', 'rv-button rv-secondary rv-edit-button', 'Editar');
+            edit.type = 'button';
+            edit.addEventListener('click', () => openAdjustment(record));
+            row.insertCell().append(edit);
         }
         set('pageText', 'Página ' + pages.pagina + ' de ' + pages.paginas);
         el('prevPage').disabled = pages.pagina <= 1;
@@ -212,13 +219,15 @@
         el('reviewDetails').setAttribute('aria-busy', 'true');
         try {
             const data = await getJSON(API.review, { id_empleado: selected, ...params }, controller.signal);
-            if (serial !== request) return;
+            if (serial !== request) return false;
             render(data);
             set('reviewStatus', '');
+            return true;
         } catch (error) {
-            if (serial !== request || error.name === 'AbortError') return;
+            if (serial !== request || error.name === 'AbortError') return false;
             set('reviewStatus', error.message || 'No fue posible cargar la revisión.');
             el('reviewStatus').classList.add('rv-error');
+            return false;
         } finally {
             if (serial === request) el('reviewDetails').setAttribute('aria-busy', 'false');
         }
@@ -234,6 +243,109 @@
         }
         loadReview({ desde: from, hasta: to, pagina: page });
     }
+
+    function openAdjustment(record) {
+        if (savingAdjustment || !current || el('reviewDetails').getAttribute('aria-busy') === 'true') return;
+        editing = {
+            id: record.id_llegada,
+            employee: current.empleado.id_empleado,
+            entry: record.entrada,
+            exit: record.salida,
+            range: {
+                desde: current.paginacion.desde,
+                hasta: current.paginacion.hasta,
+                pagina: current.paginacion.pagina
+            }
+        };
+        el('adjustForm').reset();
+        set('adjustEmployee', current.empleado.nombre + ' · Registro #' + record.id_llegada);
+        el('adjustEntry').value = record.entrada.replace(' ', 'T');
+        el('adjustExit').value = record.salida ? record.salida.replace(' ', 'T') : '';
+        set('adjustMessage', '');
+        el('attendanceModal').showModal();
+    }
+
+    function closeAdjustment() {
+        if (!savingAdjustment) el('attendanceModal').close();
+    }
+
+    async function saveAdjustment(event) {
+        event.preventDefault();
+        if (!editing || savingAdjustment) return;
+        const reason = el('adjustReason').value.trim();
+        const entry = el('adjustEntry').value;
+        const exit = el('adjustExit').value || null;
+        if (!reason) {
+            set('adjustMessage', 'Debes escribir el motivo del ajuste.');
+            return;
+        }
+        if (exit && exit < entry) {
+            set('adjustMessage', 'La salida no puede ser anterior a la entrada.');
+            return;
+        }
+        const original = editing;
+        savingAdjustment = true;
+        el('saveAdjustment').disabled = true;
+        el('cancelAdjustment').disabled = true;
+        el('closeAdjustment').disabled = true;
+        set('adjustMessage', '');
+        let committed = false;
+        try {
+            const token = el('adjustForm').querySelector('[name="csrf_token"]').value;
+            const response = await fetch(API.update, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({
+                    csrf_token: token,
+                    id_llegada: original.id,
+                    id_empleado: original.employee,
+                    entrada: entry,
+                    salida: exit,
+                    entrada_original: original.entry,
+                    salida_original: original.exit,
+                    motivo: reason
+                })
+            });
+            let result;
+            try { result = await response.json(); }
+            catch (error) { throw new Error('Respuesta inválida del servidor (HTTP ' + response.status + ').'); }
+            if (!response.ok || result.status !== 'success') {
+                throw new Error(result.message || 'No se pudo guardar el ajuste.');
+            }
+            committed = true;
+            el('attendanceModal').close();
+            if (String(selected) === String(original.employee)) {
+                const refreshed = await loadReview(original.range);
+                if (String(selected) === String(original.employee)) {
+                    if (refreshed) {
+                        set('reviewStatus', result.message);
+                    } else if (el('reviewStatus').classList.contains('rv-error')) {
+                        set('reviewStatus', 'El ajuste se guardó. No se pudo actualizar la vista; consulta de nuevo el historial.');
+                    }
+                }
+            }
+        } catch (error) {
+            if (committed) {
+                set('reviewStatus', 'El ajuste se guardó. Actualiza el historial.');
+            } else {
+                set('adjustMessage', error.message || 'No se pudo confirmar la operación.');
+            }
+        } finally {
+            savingAdjustment = false;
+            el('saveAdjustment').disabled = false;
+            el('cancelAdjustment').disabled = false;
+            el('closeAdjustment').disabled = false;
+            if (!el('attendanceModal').open) editing = null;
+        }
+    }
+
+    el('adjustForm').addEventListener('submit', saveAdjustment);
+    el('closeAdjustment').addEventListener('click', closeAdjustment);
+    el('cancelAdjustment').addEventListener('click', closeAdjustment);
+    el('attendanceModal').addEventListener('cancel', event => {
+        if (savingAdjustment) event.preventDefault();
+    });
 
     el('employeeSearch').addEventListener('input', renderEmployees);
     el('historyFilter').addEventListener('submit', e => { e.preventDefault(); filters(); });

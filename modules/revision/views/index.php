@@ -103,7 +103,7 @@ $pageTitle = 'Revisión';
                         </form>
                         <div class="rv-table-wrap">
                             <table class="rv-table">
-                                <thead><tr><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Turno</th><th>Horas</th><th>Puntualidad</th></tr></thead>
+                                <thead><tr><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Turno</th><th>Horas</th><th>Puntualidad</th><th>Acciones</th></tr></thead>
                                 <tbody id="historyTable"></tbody>
                             </table>
                         </div>
@@ -117,6 +117,35 @@ $pageTitle = 'Revisión';
             </section>
         </div>
     </main>
-    <script src="../assets/js/revision.js?v=1.0" defer></script>
+    <dialog id="attendanceModal" class="rv-adjust-modal" aria-labelledby="adjustTitle">
+        <div class="rv-panel-header">
+            <h2 id="adjustTitle">Editar entrada y salida</h2>
+            <button type="button" id="closeAdjustment" class="rv-button rv-secondary" aria-label="Cerrar">×</button>
+        </div>
+        <p id="adjustEmployee" class="rv-muted"></p>
+        <form id="adjustForm">
+            <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+            <div class="rv-adjust-field">
+                <label for="adjustEntry" class="rv-label">Fecha y hora de entrada</label>
+                <input type="datetime-local" id="adjustEntry" class="rv-input" step="1" required>
+            </div>
+            <div class="rv-adjust-field">
+                <label for="adjustExit" class="rv-label">Fecha y hora de salida</label>
+                <input type="datetime-local" id="adjustExit" class="rv-input" step="1">
+                <p class="rv-help">Deja la salida vacía únicamente si sigue pendiente.</p>
+            </div>
+            <div class="rv-adjust-field">
+                <label for="adjustReason" class="rv-label">Motivo del ajuste (obligatorio)</label>
+                <textarea id="adjustReason" class="rv-input" rows="4" maxlength="2000" placeholder="Explica por qué se debe modificar el registro." required></textarea>
+            </div>
+            <div class="rv-notice">El usuario responsable, los valores anteriores y nuevos, y el motivo se guardarán en auditoría.</div>
+            <p id="adjustMessage" class="rv-error" role="alert"></p>
+            <div class="rv-adjust-actions">
+                <button type="button" id="cancelAdjustment" class="rv-button rv-secondary">Cancelar</button>
+                <button type="submit" id="saveAdjustment" class="rv-button rv-primary">Guardar ajuste</button>
+            </div>
+        </form>
+    </dialog>
+    <script src="../assets/js/revision.js?v=1.1" defer></script>
 </body>
 </html>

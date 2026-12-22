@@ -86,3 +86,21 @@
 @media (max-width: 1200px) { .rv-week { grid-template-columns: repeat(4,minmax(0,1fr)); } }
 @media (max-width: 900px) { .rv-layout { grid-template-columns: 1fr; } .rv-employees { position: static; } .rv-employee-list { max-height: 220px; } }
 @media (max-width: 600px) { .review-main { padding: 12px; } .rv-hours-grid { grid-template-columns: 1fr; } .rv-counters { grid-template-columns: repeat(2,minmax(0,1fr)); } .rv-week { grid-template-columns: repeat(2,minmax(0,1fr)); } .rv-panel { padding: 13px; } }
+/* Modal de ajustes de asistencia */
+.rv-adjust-modal {
+    --rv-red: #b50925; --rv-dark: #171717; --rv-muted: #687078; --rv-border: #e4e7ec;
+    color: var(--rv-dark); font: 14px Arial, Helvetica, sans-serif;
+    background: #fff; border: 1px solid var(--rv-border); border-radius: 12px;
+    box-shadow: 0 16px 60px #17171730; width: min(520px, calc(100% - 24px));
+    max-height: 90vh; overflow: auto; padding: 22px;
+}
+.rv-adjust-modal *, .rv-adjust-modal *::before, .rv-adjust-modal *::after { box-sizing: border-box; }
+.rv-adjust-modal::backdrop { background: #17171788; }
+.rv-adjust-modal h2 { font-size: 19px; margin: 0; }
+.rv-adjust-modal .rv-panel-header { margin-bottom: 8px; }
+.rv-adjust-modal textarea { resize: vertical; min-height: 100px; line-height: 1.5; }
+.rv-adjust-field { margin: 16px 0; }
+.rv-adjust-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.rv-adjust-modal #closeAdjustment { font-size: 20px; padding: 3px 12px; }
+.rv-adjust-modal .rv-error:empty { display: none; }
+.rv-edit-button { padding: 7px 10px; }

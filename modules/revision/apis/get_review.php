@@ -173,7 +173,7 @@ try {
     $offset = ($page - 1) * $size;
 
     $stmt = $pdo->prepare("
-        SELECT L.Id_Llegada AS id_llegada, L.Fecha_Llegada AS entrada,
+        SELECT CAST(L.Id_Llegada AS CHAR) AS id_llegada, L.Fecha_Llegada AS entrada,
                L.Fecha_Salida AS salida, L.Llegada_A_Tiempo AS a_tiempo,
                L.Minutos_Tolerancia_Dados AS tolerancia,
                T.Nombre AS turno, P.Nombre AS punto

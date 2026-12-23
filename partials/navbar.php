@@ -62,9 +62,9 @@
                 <i class="fi fi-rr-clipboard-check"></i>
                 Revisión
             </a>
-            <a href="../../../modules/documentation/views/index.php" class="sidebar-link">
-                <i class="fi fi-rr-folder-open"></i>
-                Documentacion
+            <a href="../../../modules/reports/views/index.php" class="sidebar-link">
+                <i class="fi fi-rs-file-pdf"></i>
+                Reportes
             </a>
         </nav>
 

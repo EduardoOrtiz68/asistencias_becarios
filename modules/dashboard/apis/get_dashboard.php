@@ -96,6 +96,15 @@ try {
         }
     }
     $stmt->closeCursor();
+    // Solo metadatos: nunca consultar la firma ni exponer rutas privadas al Dashboard.
+    $files = [];
+    $stmt = $pdo->query("SELECT Id_Archivo, Id_Empleado, Tipo, Nombre_Original FROM archivos_empleados ORDER BY Creado_En DESC, Id_Archivo DESC");
+    while ($file = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $files[(int)$file['Id_Empleado']][$file['Tipo']][] = [
+            'id_archivo'=>(string)$file['Id_Archivo'], 'nombre'=>$file['Nombre_Original']
+        ];
+    }
+    $stmt->closeCursor();
     foreach ($employees as &$employee) {
         $id = (int)$employee['id_empleado'];
         $employee = array_merge($employee, dashboardProgress($employee['horas_requeridas'], $totals[$id]['seconds'] ?? 0));
@@ -103,6 +112,11 @@ try {
         $employee['horario'] = $schedules[$id] ?? null;
         $employee['horarios_solapados'] = ($currentCount[$id] ?? 0) > 1;
         $employee['entradas_abiertas'] = $open[$id] ?? 0;
+        $employee['archivos'] = [
+            'EXPEDIENTE'=>$files[$id]['EXPEDIENTE'] ?? [],
+            'SEGURO_MEDICO'=>$files[$id]['SEGURO_MEDICO'] ?? [],
+            'CARTA_ESCOLAR'=>$files[$id]['CARTA_ESCOLAR'] ?? []
+        ];
         foreach (['activo', 'expediente', 'seguro', 'carta'] as $field) {
             $employee[$field] = (int)$employee[$field];
         }

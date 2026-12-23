@@ -335,3 +335,38 @@ CREATE TABLE IF NOT EXISTS Incidencias_Justificaciones (
 DEFAULT CHARSET=utf8mb4
 COLLATE=utf8mb4_unicode_ci;
  
+CREATE TABLE IF NOT EXISTS archivos_empleados (
+    Id_Archivo BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+
+    Id_Empleado INT UNSIGNED NOT NULL,
+
+    Tipo ENUM(
+        'EXPEDIENTE',
+        'SEGURO_MEDICO',
+        'CARTA_ESCOLAR'
+    ) NOT NULL,
+
+    Nombre_Original VARCHAR(255) NOT NULL,
+
+    Ruta VARCHAR(255) NOT NULL UNIQUE,
+
+    Mime VARCHAR(80) NOT NULL,
+
+    Tamano_Bytes INT UNSIGNED NOT NULL,
+
+    Creado_En TIMESTAMP NOT NULL
+        DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_archivo_empleado
+        FOREIGN KEY (Id_Empleado)
+        REFERENCES Empleados(Id_Empleado)
+        ON UPDATE RESTRICT
+        ON DELETE RESTRICT,
+
+    INDEX idx_archivos_empleado_tipo (
+        Id_Empleado,
+        Tipo
+    )
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;

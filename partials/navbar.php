@@ -1,6 +1,7 @@
 <!--estilos de iconos de flaticon-->
 <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/2.6.0/uicons-regular-rounded/css/uicons-regular-rounded.css">
 <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-regular-rounded/css/uicons-regular-rounded.css">
+<link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-solid-rounded/css/uicons-solid-rounded.css">
 
 
 <!--estilos globales que se usaran en toda la web-->
@@ -60,6 +61,10 @@
             <a href="../../../modules/revision/views/index.php" class="sidebar-link">
                 <i class="fi fi-rr-clipboard-check"></i>
                 Revisión
+            </a>
+            <a href="../../../modules/documentation/views/index.php" class="sidebar-link">
+                <i class="fi fi-rr-folder-open"></i>
+                Documentacion
             </a>
         </nav>
 

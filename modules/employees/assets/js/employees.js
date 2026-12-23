@@ -84,6 +84,9 @@ function renderEmployees(list = employees) {
             employeeAction('Descargar QR', 'fi fi-rr-download', 'btn-ghost', () => {
                 if (!employeeBusy) downloadEmployeeQR(employee.clave, showMessage);
             }),
+            employeeAction('Documentos y firma', 'fi fi-rr-folder-open', 'btn-ghost', () => {
+                if (!employeeBusy && !employeeModal.open && !qrModal.open) openEmployeeDossier(employee);
+            }),
             employeeAction('Editar', 'fi fi-rr-pencil', 'btn-ghost', () => openEmployeeModal(employee)),
             employeeAction(
                 active ? 'Dar de baja' : 'Reactivar',
@@ -147,6 +150,15 @@ async function openEmployeeModal(employee = null) {
         }
     }
     document.getElementById('id_sucursal').required = !editing || employee.id_sucursal != null;
+    // No deshabilitar el select completo: debe seguir enviando el valor 1.
+    for (const [field, count] of [['expediente_entregado','archivos_expediente'],
+        ['seguro_medico_entregado','archivos_seguro'],['carta_escolar_entregada','archivos_carta']]) {
+        const select = document.getElementById(field);
+        const locked = editing && Number(employee[count]) > 0;
+        select.options[0].disabled = Boolean(locked);
+        if (locked) select.value = '1';
+        document.getElementById(field + '_lock').hidden = !locked;
+    }
     employeeModal.showModal();
     try {
         if (!await getAreas()) {

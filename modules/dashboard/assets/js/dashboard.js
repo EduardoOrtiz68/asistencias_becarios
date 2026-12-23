@@ -28,7 +28,31 @@
         return cell;
     }
     function chip(text, kind) { return node('span','db-chip db-'+kind,text); }
-    function doc(value) { return Number(value) === 1 ? chip('Entregado','ok') : chip('Pendiente','missing'); }
+    function doc(value,employee,type) {
+        const box=node('div','db-doc-cell');
+        const files=employee.archivos?.[type] || [];
+        box.append(Number(value)===1 || files.length ? chip('Entregado','ok') : chip('Pendiente','missing'));
+        if(!files.length){
+            if(Number(value)===1)box.append(node('small','db-sub','Sin archivo digital'));
+            return box;
+        }
+        const list=node(files.length>1?'details':'div','db-doc-list');
+        if(files.length>1)list.append(node('summary','',files.length+' archivos'));
+        for(const file of files){
+            const item=node('div','db-doc-file');
+            item.append(node('span','db-doc-name',file.nombre));
+            const actions=node('div','db-doc-actions');
+            for(const [mode,label] of [['ver','Ver'],['descargar','Descargar']]){
+                const a=node('a','db-doc-link',label);
+                a.href='../../employees/apis/employee_document.php?'+new URLSearchParams({id_empleado:String(employee.id_empleado),id_archivo:String(file.id_archivo),modo:mode});
+                if(mode==='ver'){a.target='_blank';a.rel='noopener noreferrer';}
+                actions.append(a);
+            }
+            item.append(actions);list.append(item);
+        }
+        box.append(list);
+        return box;
+    }
     function allDocs(e) { return ['expediente','seguro','carta'].every(k => Number(e[k]) === 1); }
     function date(value) { return value ? value.split('-').reverse().join('/') : 'N/A'; }
     function duration(seconds) {
@@ -108,7 +132,7 @@
         td(row,duration(e.segundos_pendientes),'db-num');
         td(row,progressCell(e));
         td(row,scheduleSummary(e));
-        td(row,doc(e.expediente));td(row,doc(e.seguro));td(row,doc(e.carta));
+        td(row,doc(e.expediente,e,'EXPEDIENTE'));td(row,doc(e.seguro,e,'SEGURO_MEDICO'));td(row,doc(e.carta,e,'CARTA_ESCOLAR'));
         td(row,notesCell(e));
         td(row,e.institucion || 'N/A','db-text-cell');
         td(row,e.escolaridad || 'N/A','db-text-cell');
@@ -261,6 +285,13 @@
         }
         for(const [key,source] of [['expediente_entregado','expediente'],['seguro_medico_entregado','seguro'],['carta_escolar_entregada','carta']]){
             field(key).value=String(Number(employee[source])===1?1:0);
+        }
+        for(const [key,type] of [['expediente_entregado','EXPEDIENTE'],['seguro_medico_entregado','SEGURO_MEDICO'],['carta_escolar_entregada','CARTA_ESCOLAR']]){
+            const locked=(employee.archivos?.[type] || []).length>0;
+            const select=field(key);
+            select.options[0].disabled=locked;
+            if(locked)select.value='1';
+            el('db_lock_'+key).hidden=!locked;
         }
         const area=field('id_area');
         area.replaceChildren(new Option('Selecciona un departamento',''));

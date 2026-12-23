@@ -28,3 +28,50 @@
 .employee-date-grid input { width:100%; min-width:0; }
 #btnDownloadQR { margin-top:8px; }
 @media (max-width:440px) { .employee-date-grid {grid-template-columns:1fr;} }
+
+/* Ficha documental independiente del formulario general */
+.dossier-modal {width:min(760px,calc(100% - 24px));max-width:760px;max-height:90vh;padding:24px;overflow:auto;color:#171717;background:#fff;border:1px solid #e2e3e7;border-radius:16px;box-shadow:0 20px 70px #17171735;box-sizing:border-box;}
+.dossier-modal *, .dossier-modal *::before,.dossier-modal *::after {box-sizing:border-box;}
+.dossier-modal [hidden]{display:none!important;}
+.dossier-modal::backdrop{background:#17171766;}
+.dossier-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;}
+.dossier-header h2{font-size:22px;margin:0 0 5px;}
+.dossier-header p,.dossier-upload p,.dossier-sign-heading p{color:#687078;font-size:13px;margin:0;}
+.dossier-tabs{display:flex;gap:5px;border-bottom:1px solid #e4e4e7;margin:18px 0;}
+.dossier-tab{padding:12px 16px;background:transparent;border:0;border-bottom:3px solid transparent;color:#666;font:600 14px Arial,sans-serif;cursor:pointer;}
+.dossier-tab[aria-selected=true]{color:#b50925;border-color:#b50925;}
+.dossier-message{color:#17603a;font-size:13px;margin:8px 0 12px;min-height:0;}
+.dossier-message:empty{display:none;}
+.dossier-message.dossier-error{color:#b50925;}
+.dossier-upload{padding:16px;background:#f8f8f9;border:1px dashed #c9c9cf;border-radius:12px;margin-bottom:15px;}
+.dossier-modal h3{font-size:15px;margin:0 0 5px;}
+#dossierUploadForm{display:grid;grid-template-columns:minmax(135px,1fr) minmax(170px,1.5fr) auto;gap:8px;align-items:center;margin-top:12px;}
+#dossierUploadForm label{font-size:12px;font-weight:600;}
+#dossierUploadForm label[for=dossierType]{grid-column:1;grid-row:1;}
+#dossierUploadForm label[for=dossierFile]{grid-column:2;grid-row:1;}
+#dossierType,#dossierFile{grid-row:2;min-width:0;width:100%;font:13px Arial,sans-serif;}
+#dossierType{background:white;border:1px solid #d7d9dd;border-radius:7px;padding:9px;}
+#dossierUpload{grid-row:2;white-space:nowrap;}
+.dossier-groups{display:grid;gap:10px;}
+.dossier-category{border:1px solid #e2e4e7;border-radius:10px;padding:14px;}
+.dossier-category-header{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.dossier-category-header small,.dossier-file-meta small{color:#777;font-size:11px;}
+.dossier-badge{display:inline-flex;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:700;}
+.dossier-delivered{color:#17603a;background:#e5f2e9;}.dossier-pending{color:#a0172e;background:#fce9ec;}
+.dossier-empty,.dossier-help{color:#687078;font-size:12px;line-height:1.5;margin:10px 0 0;}
+.dossier-file{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #eee;}
+.dossier-file-meta{display:grid;min-width:0;gap:3px;overflow-wrap:anywhere;font-size:13px;}
+.dossier-file-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.dossier-link,.dossier-remove{font:600 12px Arial,sans-serif;color:#b50925;white-space:nowrap;}
+.dossier-remove{border:0;background:none;text-decoration:underline;padding:0;cursor:pointer;}
+.dossier-sign-heading{margin-bottom:15px;}
+.dossier-pad{position:relative;border:1px solid #dcdde1;border-radius:12px;overflow:hidden;background:#fff;}
+#signatureCanvas{display:block;width:100%;height:auto;aspect-ratio:3 / 1;touch-action:none;cursor:crosshair;}
+.dossier-sign-line{position:absolute;left:7%;right:7%;top:77%;border-top:1px dashed #c7c7c7;pointer-events:none;}
+.dossier-sign-label{position:absolute;bottom:5%;left:7%;font-size:11px;color:#888;pointer-events:none;}
+.dossier-disabled{pointer-events:none;opacity:.6;}
+.dossier-sign-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;}
+.dossier-sign-actions #signatureSave{margin-left:auto;}
+.dossier-modal button:disabled{opacity:.45;cursor:not-allowed;}
+.dossier-modal :focus-visible{outline:2px solid #b50925;outline-offset:2px;}
+@media(max-width:600px){.dossier-modal{padding:16px;}#dossierUploadForm{grid-template-columns:1fr;}#dossierUploadForm label[for=dossierType],#dossierUploadForm label[for=dossierFile],#dossierType,#dossierFile,#dossierUpload{grid-row:auto;grid-column:auto;}.dossier-file{align-items:flex-start;flex-direction:column;}.dossier-sign-actions #signatureSave{margin-left:0;}}

@@ -10,7 +10,7 @@ $pageTitle = 'Dashboard';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | Control de asistencia</title>
-    <link rel="stylesheet" href="../assets/css/styles.css?v=1.1">
+    <link rel="stylesheet" href="../assets/css/styles.css?v=1.2">
 </head>
 <body class="app-shell">
     <?php require __DIR__ . '/../../../partials/navbar.php'; ?>
@@ -137,9 +137,9 @@ $pageTitle = 'Dashboard';
                 <div class="db-edit-grid">
                     <label>Institución<input name="institucion" maxlength="150"></label>
                     <label>Escolaridad<input name="escolaridad" maxlength="100"></label>
-                    <label>Expediente entregado<select name="expediente_entregado"><option value="0">No</option><option value="1">Sí</option></select></label>
-                    <label>Seguro médico entregado<select name="seguro_medico_entregado"><option value="0">No</option><option value="1">Sí</option></select></label>
-                    <label>Carta escolar entregada<select name="carta_escolar_entregada"><option value="0">No</option><option value="1">Sí</option></select></label>
+                    <label>Expediente entregado<select name="expediente_entregado"><option value="0">No</option><option value="1">Sí</option></select><small id="db_lock_expediente_entregado" class="db-edit-help" hidden>Elimina sus archivos desde Empleados antes de marcar No.</small></label>
+                    <label>Seguro médico entregado<select name="seguro_medico_entregado"><option value="0">No</option><option value="1">Sí</option></select><small id="db_lock_seguro_medico_entregado" class="db-edit-help" hidden>Elimina sus archivos desde Empleados antes de marcar No.</small></label>
+                    <label>Carta escolar entregada<select name="carta_escolar_entregada"><option value="0">No</option><option value="1">Sí</option></select><small id="db_lock_carta_escolar_entregada" class="db-edit-help" hidden>Elimina sus archivos desde Empleados antes de marcar No.</small></label>
                     <label class="db-edit-wide">Observaciones<textarea name="observaciones" rows="3" maxlength="10000"></textarea></label>
                 </div>
             </fieldset>
@@ -152,6 +152,6 @@ $pageTitle = 'Dashboard';
         </form>
     </dialog>
 
-    <script src="../assets/js/dashboard.js?v=1.1" defer></script>
+    <script src="../assets/js/dashboard.js?v=1.2" defer></script>
 </body>
 </html>

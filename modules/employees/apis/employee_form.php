@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/employee_dates.php';
+require_once __DIR__ . '/document_rules.php';
 
 function formError(string $message, string $code, int $status = 422, ?PDO $pdo = null): void {
     if ($pdo !== null && $pdo->inTransaction()) $pdo->rollBack();
@@ -89,6 +90,13 @@ function saveEmployeeRecord(bool $editing): void {
             $stmt->execute(['id' => $id]);
             $old = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$old) formError('Empleado no encontrado.', 'EMPLOYEE_NOT_FOUND', 404, $pdo);
+            $stmt = $pdo->prepare('SELECT DISTINCT Tipo FROM archivos_empleados WHERE Id_Empleado = :id');
+            $stmt->execute(['id'=>$id]);
+            try {
+                validateDocumentFlags($values, $stmt->fetchAll(PDO::FETCH_COLUMN));
+            } catch (InvalidArgumentException $error) {
+                formError($error->getMessage(), 'DOCUMENTS_MUST_BE_DELETED', 409, $pdo);
+            }
         }
         try {
             // Si una API anterior omite los nuevos campos, conservar sus fechas actuales.

@@ -11,7 +11,7 @@ $pageTitle = 'Empleados';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Empleados</title>
     <link rel="stylesheet" href="../assets/css/styles.css">
-    <link rel="stylesheet" href="../assets/css/employee-management.css?v=2.1">
+    <link rel="stylesheet" href="../assets/css/employee-management.css?v=2.2">
 </head>
 <body class="app-shell">
     <?php require __DIR__ . '/../../../partials/navbar.php'; ?>
@@ -142,9 +142,9 @@ $pageTitle = 'Empleados';
             <fieldset class="employee-expediente"><legend>Expediente y estudios</legend><div class="form-group"><label for="horas_requeridas">Horas requeridas</label><input id="horas_requeridas" name="horas_requeridas" type="number" min="0" max="999.99" step="0.01"></div>
 <div class="form-group"><label for="institucion">Institución</label><input id="institucion" name="institucion" type="text" maxlength="150"></div>
 <div class="form-group"><label for="escolaridad">Escolaridad</label><input id="escolaridad" name="escolaridad" type="text" maxlength="100"></div>
-<div class="form-group"><label for="expediente_entregado">Expediente entregado</label><select id="expediente_entregado" name="expediente_entregado"><option value="0">No</option><option value="1">Sí</option></select></div>
-<div class="form-group"><label for="seguro_medico_entregado">Seguro médico entregado</label><select id="seguro_medico_entregado" name="seguro_medico_entregado"><option value="0">No</option><option value="1">Sí</option></select></div>
-<div class="form-group"><label for="carta_escolar_entregada">Carta escolar entregada</label><select id="carta_escolar_entregada" name="carta_escolar_entregada"><option value="0">No</option><option value="1">Sí</option></select></div>
+<div class="form-group"><label for="expediente_entregado">Expediente entregado</label><select id="expediente_entregado" name="expediente_entregado"><option value="0">No</option><option value="1">Sí</option></select><p id="expediente_entregado_lock" class="employee-help" hidden>Hay archivos asociados; elimina todos antes de marcar No.</p></div>
+<div class="form-group"><label for="seguro_medico_entregado">Seguro médico entregado</label><select id="seguro_medico_entregado" name="seguro_medico_entregado"><option value="0">No</option><option value="1">Sí</option></select><p id="seguro_medico_entregado_lock" class="employee-help" hidden>Hay archivos asociados; elimina todos antes de marcar No.</p></div>
+<div class="form-group"><label for="carta_escolar_entregada">Carta escolar entregada</label><select id="carta_escolar_entregada" name="carta_escolar_entregada"><option value="0">No</option><option value="1">Sí</option></select><p id="carta_escolar_entregada_lock" class="employee-help" hidden>Hay archivos asociados; elimina todos antes de marcar No.</p></div>
 <div class="form-group"><label for="observaciones">Observaciones</label><textarea id="observaciones" name="observaciones" rows="3" maxlength="10000"></textarea></div></fieldset>
             <p id="employeeFormMessage" class="form-error" role="alert"></p>
             <div class="modal-footer">
@@ -198,8 +198,57 @@ $pageTitle = 'Empleados';
         </div>
     </dialog>
 
+    <dialog id="dossierModal" class="modal dossier-modal" aria-labelledby="dossierTitle">
+        <div class="dossier-header">
+            <div><h2 id="dossierTitle">Documentos y firma</h2><p id="dossierSubtitle"></p></div>
+            <button type="button" id="dossierClose" class="icon-button" aria-label="Cerrar ficha">×</button>
+        </div>
+        <div class="dossier-tabs" role="tablist" aria-label="Ficha documental">
+            <button id="dossierDocumentsTab" type="button" role="tab" aria-selected="true" aria-controls="dossierDocuments" class="dossier-tab">Documentos</button>
+            <button id="dossierSignatureTab" type="button" role="tab" aria-selected="false" aria-controls="dossierSignature" class="dossier-tab" tabindex="-1">Firma</button>
+        </div>
+        <p id="dossierMessage" class="dossier-message" role="status" aria-live="polite"></p>
+        <input type="hidden" id="dossierCsrf" value="<?= e(csrfToken()) ?>">
+        <section id="dossierDocuments" role="tabpanel" aria-labelledby="dossierDocumentsTab">
+            <div class="dossier-upload">
+                <div><h3>Subir documento</h3><p>PDF, JPG o PNG · hasta 10 MB por archivo</p></div>
+                <form id="dossierUploadForm">
+                    <label for="dossierType">Tipo de documento</label>
+                    <select id="dossierType" name="tipo" required>
+                        <option value="EXPEDIENTE">Expediente</option>
+                        <option value="SEGURO_MEDICO">Seguro médico</option>
+                        <option value="CARTA_ESCOLAR">Carta escolar</option>
+                    </select>
+                    <label for="dossierFile">Archivo</label>
+                    <input id="dossierFile" type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+                    <button id="dossierUpload" type="submit" class="btn btn-primary"><i class="fi fi-rr-upload"></i> Subir archivo</button>
+                </form>
+            </div>
+            <div id="dossierFiles" class="dossier-groups"></div>
+            <p class="dossier-help">Al subir un archivo se marca como entregado. El estado se conserva mientras exista al menos un archivo de ese tipo. Al borrar el último, se marca como no entregado.</p>
+        </section>
+        <section id="dossierSignature" role="tabpanel" aria-labelledby="dossierSignatureTab" hidden>
+            <div class="dossier-sign-heading">
+                <div><h3>Firma del empleado</h3><p id="signatureStatus"></p></div>
+            </div>
+            <div class="dossier-pad">
+                <canvas id="signatureCanvas" width="900" height="300" aria-label="Área para dibujar la firma con el mouse o dedo"></canvas>
+                <div class="dossier-sign-line" aria-hidden="true"></div>
+                <span class="dossier-sign-label">Firma aquí</span>
+            </div>
+            <p class="dossier-help">Dibuja con el mouse o el dedo. Guarda la firma solamente con autorización de su titular para reutilizar sus trazos.</p>
+            <div class="dossier-sign-actions">
+                <button id="signatureUndo" type="button" class="btn btn-ghost">Deshacer</button>
+                <button id="signatureClear" type="button" class="btn btn-ghost">Limpiar lienzo</button>
+                <button id="signatureDelete" type="button" class="btn employee-deactivate">Eliminar firma guardada</button>
+                <button id="signatureSave" type="button" class="btn btn-primary">Guardar firma</button>
+            </div>
+        </section>
+    </dialog>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="../assets/js/employees.js?v=2.1" defer></script>
+    <script src="../assets/js/employees.js?v=2.2" defer></script>
+    <script src="../assets/js/employee-dossier.js?v=1.0" defer></script>
     <?php require __DIR__ . '/../partials/departaments.php'; ?>
 </body>
 </html>

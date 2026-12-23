@@ -45,6 +45,10 @@
 <div class="app-layout">
     <aside class="sidebar" id="sidebar">
         <nav class="sidebar-nav">
+            <a href="/registros/modules/dashboard/views/index.php" class="sidebar-link">
+                <i class="fi fi-rr-dashboard"></i>
+                Dashboard
+            </a>
             <a href="../../../modules/employees/views/index.php" class="sidebar-link" title="Empleados">
                 <i class="fi fi-rr-users"></i>
                 <span class="link-text">Empleados</span>

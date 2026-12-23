@@ -1,0 +1,242 @@
+(() => {
+    'use strict';
+    const el = id => document.getElementById(id);
+    const set = (id, value) => { el(id).textContent = value; };
+    const filters = ['dbSearch','dbBranch','dbArea','dbStatus','dbProgress','dbDocs','dbInstitution','dbEducation','dbShift','dbShiftState','dbEnding','dbOpen'];
+    const stateLabels = {vigente:'Vigente', proximo:'Próximo', finalizado:'Finalizado'};
+    const dayLabels = {Lun:'Lun',Mar:'Mar',Mie:'Mié',Jue:'Jue',Vie:'Vie',Sab:'Sáb',Dom:'Dom'};
+    const numbers = new Intl.NumberFormat('es-MX', {maximumFractionDigits:2});
+    const collator = new Intl.Collator('es-MX',{numeric:true,sensitivity:'base'});
+    const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    let employees = [], today = '', page = 1, loading = false, loaded = false;
+
+    function node(tag, css, content) {
+        const n = document.createElement(tag);
+        if (css) n.className = css;
+        if (content !== undefined) n.textContent = content;
+        return n;
+    }
+    function td(row, content, css) {
+        const cell = row.insertCell();
+        if (css) cell.className = css;
+        if (content instanceof Node) cell.append(content);
+        else cell.textContent = content ?? 'N/A';
+        return cell;
+    }
+    function chip(text, kind) { return node('span','db-chip db-'+kind,text); }
+    function doc(value) { return Number(value) === 1 ? chip('Entregado','ok') : chip('Pendiente','missing'); }
+    function allDocs(e) { return ['expediente','seguro','carta'].every(k => Number(e[k]) === 1); }
+    function date(value) { return value ? value.split('-').reverse().join('/') : 'N/A'; }
+    function duration(seconds) {
+        if (seconds === null || seconds === undefined) return 'N/A';
+        const n = Math.max(0, Math.floor(Number(seconds)));
+        const hours = Math.floor(n/3600), minutes = Math.floor(n%3600/60), rest = n%60;
+        return numbers.format(hours)+' h '+String(minutes).padStart(2,'0')+' min'+(rest ? ' '+rest+' s':'');
+    }
+    function clock(value) {
+        if (!value) return '—';
+        return value.endsWith(':00') ? value.slice(0,5) : value;
+    }
+    function scheduleSummary(e) {
+        const box = node('div','db-schedule');
+        const shift = e.horario;
+        if (!shift) { box.textContent = 'Sin asignación'; return box; }
+        box.append(node('strong','',shift.nombre));
+        box.append(node('span','db-sub',stateLabels[shift.estado]+' · '+date(shift.fecha_inicio)+' – '+(shift.fecha_fin ? date(shift.fecha_fin):'Sin fin')));
+        // Agrupar días consecutivos con horas iguales.
+        const groups = [];
+        for (const d of shift.dias) {
+            const text = d.incompleto ? 'Horario incompleto' : d.entrada === null ? 'Descanso' :
+                clock(d.entrada)+' – '+clock(d.salida)+(d.salida < d.entrada?' (+1 día)':'');
+            const last = groups[groups.length-1];
+            if (last && last.text === text) last.days.push(dayLabels[d.dia]);
+            else groups.push({text,days:[dayLabels[d.dia]]});
+        }
+        for (const group of groups) {
+            const line = node('div','db-hours');
+            const days = group.days.length === 1 ? group.days[0] : group.days[0]+'–'+group.days[group.days.length-1];
+            line.append(node('span','',days),node('span','',group.text));
+            box.append(line);
+        }
+        if (e.horarios_solapados) box.append(chip('Turnos solapados','warn'));
+        return box;
+    }
+    function progressCell(e) {
+        if (e.avance === null) return node('span','db-sub','N/A');
+        const box = node('div','db-progress'+(e.estado_avance==='completo'?' db-done':''));
+        box.append(node('strong','db-num',numbers.format(e.avance)+' %'));
+        const p = document.createElement('progress');
+        p.max=100;
+        p.value=Math.max(0,Math.min(100,Number(e.avance)));
+        p.setAttribute('aria-label','Avance de '+e.nombre+': '+e.avance+' por ciento');
+        box.append(p);
+        return box;
+    }
+    function notesCell(e) {
+        const box = node('div','db-notes');
+        const text = String(e.observaciones ?? '').trim();
+        if (!text) { box.textContent = '—'; return box; }
+        box.append(node('span','',text.length > 100 ? text.slice(0,100)+'…' : text));
+        if (text.length > 100) {
+            const b = node('button','db-note-link','Ver observación');
+            b.type='button';
+            b.addEventListener('click',()=>{
+                set('dbNotesTitle','Observaciones · '+e.clave);
+                set('dbNotesText',text);
+                el('dbNotesModal').showModal();
+            });
+            box.append(b);
+        }
+        return box;
+    }
+    function renderRow(table,e) {
+        const row=table.insertRow();
+        const identity=node('div','db-identity');
+        identity.append(node('span','db-key',e.clave),node('strong','',e.nombre),node('span','db-sub','ID: '+e.id_empleado));
+        identity.append(chip(Number(e.activo)===1?'Activo':'Inactivo',Number(e.activo)===1?'ok':'neutral'));
+        td(row,identity);
+        td(row,date(e.fecha_ingreso));
+        td(row,e.fecha_termina ? date(e.fecha_termina) : e.tiene_asignacion ? 'Sin fecha fin':'N/A');
+        td(row,e.horas_requeridas===null?'N/A':numbers.format(e.horas_requeridas)+' h','db-num');
+        const worked=node('div','db-num',duration(e.segundos_trabajados));
+        if (e.entradas_abiertas>0) worked.append(node('span','db-sub',e.entradas_abiertas+' sin salida'));
+        td(row,worked);
+        td(row,duration(e.segundos_pendientes),'db-num');
+        td(row,progressCell(e));
+        td(row,scheduleSummary(e));
+        td(row,doc(e.expediente));td(row,doc(e.seguro));td(row,doc(e.carta));
+        td(row,notesCell(e));
+        td(row,e.institucion || 'N/A','db-text-cell');
+        td(row,e.escolaridad || 'N/A','db-text-cell');
+        td(row,e.sucursal || 'Sin sucursal','db-text-cell');
+        td(row,e.area || 'N/A','db-text-cell');
+        const review=node('a','db-button','Ver asistencias');
+        review.href='../../revision/views/index.php?id_empleado='+encodeURIComponent(String(e.id_empleado));
+        td(row,review);
+    }
+    function options(id, pairs, missingLabel) {
+        const sel=el(id), current=sel.value;
+        const map=new Map();
+        let missing=false;
+        for (const [value,label] of pairs) {
+            if (value===null || value===undefined || value==='') missing=true;
+            else map.set('v:'+value,label || String(value));
+        }
+        sel.replaceChildren(new Option('Todos',''));
+        if (missing && missingLabel) sel.add(new Option(missingLabel,'missing'));
+        for (const [value,label] of [...map].sort((a,b)=>collator.compare(a[1],b[1]))) sel.add(new Option(label,value));
+        if ([...sel.options].some(o=>o.value===current)) sel.value=current;
+    }
+    function fillFilters(){
+        options('dbBranch',employees.map(e=>[e.id_sucursal,e.sucursal]),'Sin sucursal');
+        options('dbArea',employees.map(e=>[e.id_area,e.area]),'Sin departamento');
+        options('dbInstitution',employees.map(e=>[e.institucion,e.institucion]),'Sin institución');
+        options('dbEducation',employees.map(e=>[e.escolaridad,e.escolaridad]),'Sin escolaridad');
+        options('dbShift',employees.map(e=>[e.horario?.id_turno,e.horario?.nombre]),'Sin turno');
+    }
+    function matchesValue(filter,value) {
+        return !filter || (filter==='missing' ? value===null || value===undefined || value==='' : filter==='v:'+value);
+    }
+    function next30days() {
+        const d = new Date(today+'T00:00:00Z');
+        d.setUTCDate(d.getUTCDate()+30);
+        return d.toISOString().slice(0,10);
+    }
+    function filtered(){
+        const f = Object.fromEntries(filters.map(id=>[id,el(id).value]));
+        const q=normalize(f.dbSearch);
+        const horizon=today ? next30days(): '';
+        return employees.filter(e=>{
+            if(q && ![e.clave,e.id_empleado,e.nombre].some(v=>normalize(v).includes(q))) return false;
+            if(!matchesValue(f.dbBranch,e.id_sucursal)||!matchesValue(f.dbArea,e.id_area)||
+               !matchesValue(f.dbInstitution,e.institucion)||!matchesValue(f.dbEducation,e.escolaridad)||
+               !matchesValue(f.dbShift,e.horario?.id_turno)) return false;
+            if(f.dbStatus && String(e.activo)!==f.dbStatus) return false;
+            if(f.dbProgress && e.estado_avance!==f.dbProgress) return false;
+            if(f.dbDocs==='complete' && !allDocs(e)) return false;
+            if(f.dbDocs==='missing' && allDocs(e)) return false;
+            if(['expediente','seguro','carta'].includes(f.dbDocs) && Number(e[f.dbDocs])===1) return false;
+            if(f.dbShiftState && (e.horario?.estado || 'none')!==f.dbShiftState) return false;
+            if(f.dbEnding==='next30' && !(e.fecha_termina && e.fecha_termina>=today && e.fecha_termina<=horizon))return false;
+            if(f.dbEnding==='past' && !(e.fecha_termina && e.fecha_termina<today))return false;
+            if(f.dbEnding==='unlimited' && !(e.tiene_asignacion && !e.fecha_termina))return false;
+            if(f.dbEnding==='none' && e.tiene_asignacion)return false;
+            if(f.dbOpen==='yes' && !e.entradas_abiertas)return false;
+            if(f.dbOpen==='no' && e.entradas_abiertas)return false;
+            return true;
+        });
+    }
+    function sorted(list) {
+        const mode=el('dbSort').value;
+        const compareName=(a,b)=>collator.compare(a.nombre,b.nombre)||collator.compare(a.clave,b.clave);
+        return list.sort((a,b)=>{
+            let value=0;
+            if(mode==='key') value=collator.compare(a.clave,b.clave);
+            if(mode==='progress') value=(b.avance ?? -1)-(a.avance ?? -1);
+            if(mode==='pending')value=(b.segundos_pendientes ?? -1)-(a.segundos_pendientes ?? -1);
+            if(mode==='end')value=collator.compare(a.fecha_termina || '9999-99-99',b.fecha_termina || '9999-99-99');
+            if(mode==='start')value=collator.compare(b.fecha_ingreso || '',a.fecha_ingreso || '');
+            return value || compareName(a,b);
+        });
+    }
+    function render(){
+        if(!loaded)return;
+        const list=sorted(filtered());
+        set('statTotal',numbers.format(list.length));
+        set('statActive',list.filter(e=>Number(e.activo)===1).length+' activos');
+        set('statComplete',list.filter(e=>e.estado_avance==='completo').length);
+        set('statPending',list.filter(e=>e.estado_avance==='pendiente').length);
+        set('statDocs',list.filter(e=>!allDocs(e)).length);
+        set('dbCount',list.length+' de '+employees.length+' empleados');
+        const size=Number(el('dbSize').value);
+        const pages=Math.max(1,Math.ceil(list.length/size));
+        page=Math.max(1,Math.min(page,pages));
+        const start=(page-1)*size, end=Math.min(start+size,list.length);
+        const table=el('dbRows');
+        table.replaceChildren();
+        if (!list.length) {
+            const cell=table.insertRow().insertCell();
+            cell.colSpan=17;cell.className='db-empty';cell.textContent='No se encontraron empleados con los filtros seleccionados.';
+        } else list.slice(start,end).forEach(e=>renderRow(table,e));
+        set('dbPageInfo',list.length ? (start+1)+'–'+end+' de '+list.length+' · Página '+page+' de '+pages : '0 resultados');
+        el('dbPrev').disabled=page===1;
+        el('dbNext').disabled=page>=pages;
+    }
+    async function load(){
+        if(loading)return;
+        loading=true;el('dbRefresh').disabled=true;
+        el('dbMessage').classList.remove('db-error');
+        set('dbMessage','Actualizando datos…');
+        try{
+            const response=await fetch('../apis/get_dashboard.php',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+            let result;
+            try{result=await response.json();}catch(_){throw new Error('El servidor no devolvió JSON. Revisa la sesión y el registro de errores PHP.');}
+            if(!response.ok||result.status!=='success')throw new Error(result.message||'No se pudo cargar el Dashboard.');
+            if(!Array.isArray(result.data?.employees)||!/^\d{4}-\d{2}-\d{2}$/.test(result.data?.hoy ?? ''))throw new Error('Respuesta de Dashboard incompleta.');
+            employees=result.data.employees;
+            today=result.data.hoy;
+            loaded=true;
+            fillFilters();
+            render();
+            set('dbUpdated','Última actualización: '+result.data.actualizado+' (hora del servidor).');
+            set('dbMessage','');
+        }catch(error){
+            el('dbMessage').classList.add('db-error');
+            set('dbMessage',(error.message||'No se pudo conectar.')+(loaded?' Se muestran los últimos datos obtenidos.':''));
+            if(!loaded){
+                const table=el('dbRows');table.replaceChildren();
+                const cell=table.insertRow().insertCell();cell.colSpan=17;cell.className='db-empty';cell.textContent='No se pudo cargar la información.';
+                set('dbCount','Sin datos disponibles');
+            }
+        }finally{loading=false;el('dbRefresh').disabled=false;}
+    }
+    function apply(){page=1;render();}
+    filters.forEach(id=>el(id).addEventListener(id==='dbSearch'?'input':'change',apply));
+    ['dbSize','dbSort'].forEach(id=>el(id).addEventListener('change',apply));
+    el('dbReset').addEventListener('click',()=>{filters.forEach(id=>{el(id).value='';});el('dbSort').value='name';apply();});
+    el('dbPrev').addEventListener('click',()=>{page--;render();});
+    el('dbNext').addEventListener('click',()=>{page++;render();});
+    el('dbRefresh').addEventListener('click',load);
+    el('dbCloseNotes').addEventListener('click',()=>el('dbNotesModal').close());
+    load();
+})();

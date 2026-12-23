@@ -66,6 +66,10 @@ ALTER TABLE Empleados
         FOREIGN KEY (Id_Sucursal) REFERENCES Sucursales(Id_Sucursal)
         ON UPDATE CASCADE
         ON DELETE RESTRICT;
+
+ALTER TABLE Empleados
+    ADD COLUMN Fecha_Ingreso DATE NULL,
+    ADD COLUMN Fecha_Termino DATE NULL;
  
 -- 4. Catalogo de turnos / horarios base
 CREATE TABLE IF NOT EXISTS Turnos (

@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/employee_dates.php';
 require_once __DIR__ . '/document_rules.php';
+require_once __DIR__ . '/../../../config/permissions.php';
 
 function formError(string $message, string $code, int $status = 422, ?PDO $pdo = null): void {
     if ($pdo !== null && $pdo->inTransaction()) $pdo->rollBack();
@@ -44,6 +45,8 @@ function formFlag($value): int {
 }
 
 function saveEmployeeRecord(bool $editing): void {
+    requirePermission($editing?'empleados.editar':'empleados.crear');
+    if (!$editing) requirePermission('horarios.asignar');
     $data = formBody();
     if (!array_key_exists('fecha_termina', $data) && array_key_exists('fecha_termino', $data)) {
         $data['fecha_termina'] = $data['fecha_termino'];
@@ -86,7 +89,7 @@ function saveEmployeeRecord(bool $editing): void {
         $pdo->beginTransaction();
         $old = null;
         if ($editing) {
-            $stmt = $pdo->prepare('SELECT Clave, Id_Sucursal, Fecha_Ingreso, Fecha_Termino FROM Empleados WHERE Id_Empleado = :id FOR UPDATE');
+            $stmt = $pdo->prepare('SELECT Clave, Id_Sucursal, Fecha_Ingreso, Fecha_Termino, Expediente_Entregado, Seguro_Medico_Entregado, Carta_Escolar_Entregada FROM Empleados WHERE Id_Empleado = :id FOR UPDATE');
             $stmt->execute(['id' => $id]);
             $old = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$old) formError('Empleado no encontrado.', 'EMPLOYEE_NOT_FOUND', 404, $pdo);
@@ -96,6 +99,11 @@ function saveEmployeeRecord(bool $editing): void {
                 validateDocumentFlags($values, $stmt->fetchAll(PDO::FETCH_COLUMN));
             } catch (InvalidArgumentException $error) {
                 formError($error->getMessage(), 'DOCUMENTS_MUST_BE_DELETED', 409, $pdo);
+            }
+        }
+        foreach (employeeDocumentColumns() as $column) {
+            if ($values[$column] !== (int)($old[$column] ?? 0) && !hasPermission('documentos.estado')) {
+                formError('No tienes permiso para modificar el estado de entrega.', 'FORBIDDEN', 403, $pdo);
             }
         }
         try {

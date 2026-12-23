@@ -9,7 +9,10 @@
     const collator = new Intl.Collator('es-MX',{numeric:true,sensitivity:'base'});
     const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     let employees = [], areas = [], branches = [], today = '', page = 1, loading = false, loaded = false;
-    let editing = false, stale = false;
+    let editing = false, stale = false, permissions = {};
+    let documentEmployee=null, documentType='EXPEDIENTE', documentData=null, documentBusy=false;
+    const types={EXPEDIENTE:'Expediente',SEGURO_MEDICO:'Seguro médico',CARTA_ESCOLAR:'Carta escolar'};
+    const documentModal=el('dbDocumentModal');
     const editModal = el('dbEditModal');
     const editForm = el('dbEditForm');
     const field = name => editForm.elements.namedItem(name);
@@ -32,10 +35,15 @@
         const box=node('div','db-doc-cell');
         const files=employee.archivos?.[type] || [];
         box.append(Number(value)===1 || files.length ? chip('Entregado','ok') : chip('Pendiente','missing'));
-        if(!files.length){
-            if(Number(value)===1)box.append(node('small','db-sub','Sin archivo digital'));
-            return box;
+        const count=Number(employee.conteos_documentos?.[type] ?? files.length);
+        if(!count && Number(value)===1)box.append(node('small','db-sub','Sin archivo digital'));
+        if(permissions.ver){
+            const manage=node('button','db-button db-doc-manage',count?'Gestionar':(permissions.subir?'Subir / estado':'Consultar estado'));
+            manage.type='button';
+            manage.addEventListener('click',()=>openDocuments(employee,type));
+            box.append(manage);
         }
+        if(!files.length)return box;
         const list=node(files.length>1?'details':'div','db-doc-list');
         if(files.length>1)list.append(node('summary','',files.length+' archivos'));
         for(const file of files){
@@ -43,6 +51,7 @@
             item.append(node('span','db-doc-name',file.nombre));
             const actions=node('div','db-doc-actions');
             for(const [mode,label] of [['ver','Ver'],['descargar','Descargar']]){
+                if(mode==='descargar'&&!permissions.descargar)continue;
                 const a=node('a','db-doc-link',label);
                 a.href='../../employees/apis/employee_document.php?'+new URLSearchParams({id_empleado:String(employee.id_empleado),id_archivo:String(file.id_archivo),modo:mode});
                 if(mode==='ver'){a.target='_blank';a.rel='noopener noreferrer';}
@@ -120,7 +129,7 @@
     function renderRow(table,e) {
         const row=table.insertRow();
         const identity=node('div','db-identity');
-        identity.append(node('span','db-key',e.clave),node('strong','',e.nombre),node('span','db-sub'));
+        identity.append(node('span','db-key',e.clave),node('strong','',e.nombre),node('span','db-sub','ID: '+e.id_empleado));
         identity.append(chip(Number(e.activo)===1?'Activo':'Inactivo',Number(e.activo)===1?'ok':'neutral'));
         td(row,identity);
         td(row,date(e.fecha_ingreso));
@@ -144,7 +153,8 @@
         edit.type='button';
         edit.addEventListener('click',()=>openEdit(e));
         const actions = node('div','db-row-actions');
-        actions.append(edit,review);
+        if(permissions.editar_empleado)actions.append(edit);
+        if(permissions.ver_asistencias)actions.append(review);
         td(row,actions);
     }
     function options(id, pairs, missingLabel) {
@@ -247,6 +257,7 @@
             if(!response.ok||result.status!=='success')throw new Error(result.message||'No se pudo cargar el Dashboard.');
             if(!Array.isArray(result.data?.employees)||!/^\d{4}-\d{2}-\d{2}$/.test(result.data?.hoy ?? ''))throw new Error('Respuesta de Dashboard incompleta.');
             if(!Array.isArray(result.data.areas)||!Array.isArray(result.data.branches)) throw new Error('Actualiza la API del Dashboard para cargar los catálogos.');
+            permissions=result.data.permisos_documentos||{};
             employees=result.data.employees;
             areas=result.data.areas;
             branches=result.data.branches;
@@ -287,10 +298,11 @@
             field(key).value=String(Number(employee[source])===1?1:0);
         }
         for(const [key,type] of [['expediente_entregado','EXPEDIENTE'],['seguro_medico_entregado','SEGURO_MEDICO'],['carta_escolar_entregada','CARTA_ESCOLAR']]){
-            const locked=(employee.archivos?.[type] || []).length>0;
+            const locked=Number(employee.conteos_documentos?.[type] ?? (employee.archivos?.[type] || []).length)>0;
             const select=field(key);
-            select.options[0].disabled=locked;
             if(locked)select.value='1';
+            select.options[0].disabled=locked||(!permissions.estado&&select.value==='1');
+            select.options[1].disabled=!permissions.estado&&select.value==='0';
             el('db_lock_'+key).hidden=!locked;
         }
         const area=field('id_area');
@@ -346,6 +358,107 @@
             el('dbEditClose').disabled=false;
         }
     }
+    const documentsAPI='../../employees/apis/';
+    async function documentRequest(file, data=null, query=null){
+        const url=documentsAPI+file+(query?'?'+new URLSearchParams(query):'');
+        const options={credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}};
+        if(data!==null){
+            options.method='POST';
+            if(data instanceof FormData)options.body=data;
+            else {options.headers['Content-Type']='application/json';options.body=JSON.stringify({...data,csrf_token:el('dbDocCsrf').value});}
+        }
+        const resp=await fetch(url,options);
+        let result;
+        try{result=await resp.json();}catch{throw new Error('El servidor no devolvió JSON. Revisa el registro PHP.');}
+        if(!resp.ok||result.status!=='success')throw new Error(result.message||'No se pudo completar la operación.');
+        return result;
+    }
+    function documentLink(file,mode,label){
+        const a=node('a','db-button',label);
+        a.href=documentsAPI+'employee_document.php?'+new URLSearchParams({id_empleado:documentEmployee.id_empleado,id_archivo:file.id_archivo,modo:mode});
+        if(mode==='ver'){a.target='_blank';a.rel='noopener noreferrer';}
+        return a;
+    }
+    function renderDocuments(){
+        const ready=!!documentData;
+        const files=ready?documentData.archivos.filter(f=>f.tipo===documentType):[];
+        const status=ready&&Number(documentData.estados[documentType])===1?1:0;
+        document.querySelectorAll('[data-doc-type]').forEach(b=>{
+            b.setAttribute('aria-pressed',String(b.dataset.docType===documentType));b.disabled=documentBusy;
+        });
+        set('dbDocState',ready?(status?'Entregado':'Pendiente'):'Consultando…');
+        set('dbDocStateHelp',!ready?'':files.length?files.length+' archivo(s) registrados':status?'Entrega física, sin archivo digital.':'Todavía no hay archivos.');
+        el('dbDocStatusLabel').hidden=!permissions.estado;
+        el('dbDocSaveStatus').hidden=!permissions.estado;
+        const select=el('dbDocStatus');select.value=String(files.length?1:status);select.options[0].disabled=files.length>0;select.disabled=documentBusy||!ready;
+        el('dbDocSaveStatus').disabled=documentBusy||!ready;
+        el('dbDocUpload').hidden=!permissions.subir;
+        el('dbDocFile').disabled=documentBusy||!ready;
+        el('dbDocUploadButton').disabled=documentBusy||!ready;
+        el('dbDocClose').disabled=documentBusy;
+        const list=el('dbDocFiles');list.replaceChildren();
+        if(!ready){list.append(node('p','db-sub','Cargando información…'));return;}
+        if(!files.length)list.append(node('p','db-sub','No hay archivos de esta categoría.'));
+        for(const f of files){
+            const item=node('article','db-document-file');
+            const desc=node('div','db-document-file-title');
+            desc.append(node('strong','',f.nombre),node('span','db-sub',numbers.format(Number(f.tamano)/1024)+' KB · '+f.creado_en));
+            const controls=node('div','db-document-file-actions');
+            controls.append(documentLink(f,'ver','Ver'));
+            if(permissions.descargar)controls.append(documentLink(f,'descargar','Descargar'));
+            if(permissions.eliminar){
+                const b=node('button','db-button db-doc-delete','Eliminar');b.type='button';b.disabled=documentBusy;
+                b.addEventListener('click',()=>{if(confirm('¿Eliminar el archivo '+f.nombre+'?'))mutateDocument('delete_employee_document.php',{id_empleado:documentEmployee.id_empleado,id_archivo:f.id_archivo});});
+                controls.append(b);
+            }
+            item.append(desc,controls);list.append(item);
+        }
+    }
+    async function reloadDocuments(){
+        const result=await documentRequest('get_employee_documents.php',null,{id_empleado:documentEmployee.id_empleado,solo_documentos:'1'});
+        if(!Array.isArray(result.data?.archivos)||!result.data?.estados)throw new Error('Respuesta documental incompleta.');
+        documentData=result.data;
+    }
+    async function openDocuments(employee,type){
+        if(documentBusy||documentModal.open||editing||loading||!permissions.ver)return;
+        documentEmployee=employee;documentType=type;documentData=null;documentBusy=true;
+        set('dbDocumentEmployee',employee.nombre+' · '+employee.clave);
+        set('dbDocMessage','');el('dbDocFile').value='';
+        documentModal.showModal();renderDocuments();
+        try{await reloadDocuments();}
+        catch(error){set('dbDocMessage',error.message);}
+        finally{documentBusy=false;renderDocuments();}
+    }
+    async function mutateDocument(file,data){
+        if(documentBusy||!documentData)return;
+        documentBusy=true;set('dbDocMessage','Guardando…');renderDocuments();
+        let committed=false;
+        try{
+            const result=await documentRequest(file,data);committed=true;
+            el('dbDocFile').value='';
+            await reloadDocuments();
+            const refreshed=await load();
+            set('dbDocMessage',result.message+(refreshed?'':' Actualiza el Dashboard para ver los cambios.'));
+        }catch(error){
+            // Ante una respuesta incierta, evitar duplicar cargas o usar estados obsoletos.
+            try{await reloadDocuments();}catch(_){documentData=null;}
+            await load();
+            set('dbDocMessage',(committed?'Cambio guardado. No se pudo confirmar la actualización: ':'')+error.message);
+        }finally{documentBusy=false;renderDocuments();}
+    }
+    document.querySelectorAll('[data-doc-type]').forEach(b=>b.addEventListener('click',()=>{
+        if(documentBusy)return;documentType=b.dataset.docType;el('dbDocFile').value='';set('dbDocMessage','');renderDocuments();
+    }));
+    el('dbDocClose').addEventListener('click',()=>{if(!documentBusy)documentModal.close();});
+    documentModal.addEventListener('cancel',e=>{if(documentBusy)e.preventDefault();});
+    el('dbDocSaveStatus').addEventListener('click',()=>mutateDocument('set_employee_document_status.php',{id_empleado:documentEmployee.id_empleado,tipo:documentType,entregado:el('dbDocStatus').value}));
+    el('dbDocUpload').addEventListener('submit',e=>{
+        e.preventDefault();if(documentBusy||!documentData)return;
+        const file=el('dbDocFile').files[0];if(!file||file.size===0||file.size>10*1024*1024){set('dbDocMessage','Selecciona un archivo de hasta 10 MB.');return;}
+        const data=new FormData();data.append('id_empleado',documentEmployee.id_empleado);data.append('tipo',documentType);data.append('archivo',file);data.append('csrf_token',el('dbDocCsrf').value);
+        mutateDocument('upload_employee_document.php',data);
+    });
+
     el('dbEditClose').addEventListener('click',closeEdit);
     el('dbEditCancel').addEventListener('click',closeEdit);
     editModal.addEventListener('cancel',event=>{if(editing)event.preventDefault();});

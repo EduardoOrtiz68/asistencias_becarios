@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../../../config/auth.php';
+require_once __DIR__ . '/../../../config/permissions.php';
+requirePermission('dashboard.ver','page');
 $user = requireAuth();
 $pageTitle = 'Dashboard';
 ?>
@@ -11,6 +13,7 @@ $pageTitle = 'Dashboard';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | Control de asistencia</title>
     <link rel="stylesheet" href="../assets/css/styles.css?v=1.2">
+    <link rel="stylesheet" href="../assets/css/documents.css?v=1.0">
 </head>
 <body class="app-shell">
     <?php require __DIR__ . '/../../../partials/navbar.php'; ?>
@@ -137,9 +140,9 @@ $pageTitle = 'Dashboard';
                 <div class="db-edit-grid">
                     <label>Institución<input name="institucion" maxlength="150"></label>
                     <label>Escolaridad<input name="escolaridad" maxlength="100"></label>
-                    <label>Expediente entregado<select name="expediente_entregado"><option value="0">No</option><option value="1">Sí</option></select><small id="db_lock_expediente_entregado" class="db-edit-help" hidden>Elimina sus archivos desde Empleados antes de marcar No.</small></label>
-                    <label>Seguro médico entregado<select name="seguro_medico_entregado"><option value="0">No</option><option value="1">Sí</option></select><small id="db_lock_seguro_medico_entregado" class="db-edit-help" hidden>Elimina sus archivos desde Empleados antes de marcar No.</small></label>
-                    <label>Carta escolar entregada<select name="carta_escolar_entregada"><option value="0">No</option><option value="1">Sí</option></select><small id="db_lock_carta_escolar_entregada" class="db-edit-help" hidden>Elimina sus archivos desde Empleados antes de marcar No.</small></label>
+                    <label>Expediente entregado<select name="expediente_entregado"><option value="0">No</option><option value="1">Sí</option></select><small id="db_lock_expediente_entregado" class="db-edit-help" hidden>Elimina sus archivos antes de marcar No.</small></label>
+                    <label>Seguro médico entregado<select name="seguro_medico_entregado"><option value="0">No</option><option value="1">Sí</option></select><small id="db_lock_seguro_medico_entregado" class="db-edit-help" hidden>Elimina sus archivos antes de marcar No.</small></label>
+                    <label>Carta escolar entregada<select name="carta_escolar_entregada"><option value="0">No</option><option value="1">Sí</option></select><small id="db_lock_carta_escolar_entregada" class="db-edit-help" hidden>Elimina sus archivos antes de marcar No.</small></label>
                     <label class="db-edit-wide">Observaciones<textarea name="observaciones" rows="3" maxlength="10000"></textarea></label>
                 </div>
             </fieldset>
@@ -152,6 +155,34 @@ $pageTitle = 'Dashboard';
         </form>
     </dialog>
 
-    <script src="../assets/js/dashboard.js?v=1.4" defer></script>
+    <dialog id="dbDocumentModal" class="db-dialog db-document-dialog" aria-labelledby="dbDocumentTitle">
+        <div class="db-dialog-header">
+            <div><h2 id="dbDocumentTitle">Documentación</h2><p class="db-sub" id="dbDocumentEmployee"></p></div>
+            <button type="button" class="db-button" id="dbDocClose">Cerrar</button>
+        </div>
+        <div class="db-document-body">
+            <nav class="db-document-tabs" aria-label="Tipo de documento">
+                <button type="button" data-doc-type="EXPEDIENTE">Expediente</button>
+                <button type="button" data-doc-type="SEGURO_MEDICO">Seguro médico</button>
+                <button type="button" data-doc-type="CARTA_ESCOLAR">Carta escolar</button>
+            </nav>
+            <div class="db-document-summary"><div><strong id="dbDocState">—</strong><p id="dbDocStateHelp" class="db-sub"></p></div>
+                <label id="dbDocStatusLabel">Estado de entrega<select id="dbDocStatus"><option value="0">Pendiente</option><option value="1">Entregado</option></select></label>
+                <button type="button" class="db-button" id="dbDocSaveStatus">Actualizar estado</button>
+            </div>
+            <form id="dbDocUpload" class="db-document-upload">
+                <label for="dbDocFile">Subir documento</label>
+                <p class="db-sub">PDF, JPG o PNG · Máximo 10 MB por archivo</p>
+                <input type="file" id="dbDocFile" accept="application/pdf,image/jpeg,image/png" required>
+                <button type="submit" class="db-button db-primary" id="dbDocUploadButton">Subir archivo</button>
+                <small>Se guardará cifrado y marcará la entrega automáticamente.</small>
+            </form>
+            <h3>Archivos registrados</h3>
+            <div id="dbDocFiles" class="db-document-files"></div>
+            <p id="dbDocMessage" role="status" aria-live="polite"></p>
+        </div>
+    </dialog>
+    <input type="hidden" id="dbDocCsrf" value="<?= e(csrfToken()) ?>">
+    <script src="../assets/js/dashboard.js?v=1.3" defer></script>
 </body>
 </html>

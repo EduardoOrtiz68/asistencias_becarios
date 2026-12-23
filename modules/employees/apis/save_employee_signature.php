@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/document_common.php';
+requirePermission('firmas.editar');
 $data=formBody();
 $id=formId($data['id_empleado'] ?? null);
 if (!array_key_exists('firma',$data)) formError('Falta la firma.','INVALID_SIGNATURE',422);

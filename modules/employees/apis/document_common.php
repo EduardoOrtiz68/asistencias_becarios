@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/employee_form.php';
 require_once __DIR__ . '/document_rules.php';
 require_once __DIR__ . '/document_storage.php';
+require_once __DIR__ . '/../../../config/permissions.php';
 
 function documentLockEmployee(PDO $pdo, int $id): array {
     $stmt = $pdo->prepare('SELECT Id_Empleado, Expediente_Entregado, Seguro_Medico_Entregado, Carta_Escolar_Entregada, Firma_JSON FROM Empleados WHERE Id_Empleado = :id FOR UPDATE');

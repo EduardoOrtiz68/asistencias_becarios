@@ -6,6 +6,8 @@ header('Cache-Control: no-store');
 require_once __DIR__ . '/../../../config/auth.php';
 require_once __DIR__ . '/../../../config/db.php';
 require_once __DIR__ . '/../../../config/response.php';
+require_once __DIR__ . '/../../../config/permissions.php';
+requirePermission('dashboard.ver');
 
 if (currentUser() === null) {
     answerBackend('error', 'Debes iniciar sesión.', 'UNAUTHORIZED', [], 401);

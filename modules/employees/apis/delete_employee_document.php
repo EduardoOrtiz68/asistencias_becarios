@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/document_common.php';
+requirePermission('documentos.eliminar');
 $data=formBody();
 $id=formId($data['id_empleado'] ?? null);
 $fileId=formId($data['id_archivo'] ?? null);
@@ -15,7 +16,7 @@ try {
     if (!$file) formError('Archivo no encontrado.','DOCUMENT_NOT_FOUND',404,$pdo);
     $type=$file['Tipo'];
     // Renombrar primero: si falla la transacción, devolver el archivo a su ubicación.
-    $path=employeeStoragePath($file['Ruta']);
+    $path=employeeDocumentPath($file['Ruta'],$id);
     if (file_exists($path)) {
         $quarantine=$path.'.deleted-'.bin2hex(random_bytes(8));
         if (!rename($path,$quarantine)) throw new RuntimeException('No se pudo retirar el archivo.');

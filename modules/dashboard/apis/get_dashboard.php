@@ -97,10 +97,24 @@ try {
     }
     $stmt->closeCursor();
     // Solo metadatos: nunca consultar la firma ni exponer rutas privadas al Dashboard.
+    $canViewDocs=hasPermission('documentos.ver');
+    $capabilities=[
+        'ver'=>$canViewDocs,
+        'subir'=>hasPermission('documentos.subir'),
+        'descargar'=>hasPermission('documentos.descargar'),
+        'eliminar'=>hasPermission('documentos.eliminar'),
+        'estado'=>hasPermission('documentos.estado'),
+        'editar_empleado'=>hasPermission('empleados.editar'),
+        'ver_asistencias'=>hasPermission('asistencias.ver')
+    ];
     $files = [];
+    $counts = [];
     $stmt = $pdo->query("SELECT Id_Archivo, Id_Empleado, Tipo, Nombre_Original FROM archivos_empleados ORDER BY Creado_En DESC, Id_Archivo DESC");
     while ($file = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        $files[(int)$file['Id_Empleado']][$file['Tipo']][] = [
+        $eid=(int)$file['Id_Empleado'];$kind=$file['Tipo'];
+        $counts[$eid][$kind]=($counts[$eid][$kind]??0)+1;
+        if (!$canViewDocs) continue;
+        $files[$eid][$kind][] = [
             'id_archivo'=>(string)$file['Id_Archivo'], 'nombre'=>$file['Nombre_Original']
         ];
     }
@@ -112,6 +126,7 @@ try {
         $employee['horario'] = $schedules[$id] ?? null;
         $employee['horarios_solapados'] = ($currentCount[$id] ?? 0) > 1;
         $employee['entradas_abiertas'] = $open[$id] ?? 0;
+        $employee['conteos_documentos']=$counts[$id]??(object)[];
         $employee['archivos'] = [
             'EXPEDIENTE'=>$files[$id]['EXPEDIENTE'] ?? [],
             'SEGURO_MEDICO'=>$files[$id]['SEGURO_MEDICO'] ?? [],
@@ -127,7 +142,7 @@ try {
     $branches = $pdo->query('SELECT Id_Sucursal AS id_sucursal, Nombre AS nombre, Activo AS activo FROM Sucursales ORDER BY Nombre')->fetchAll(PDO::FETCH_ASSOC);
     $pdo->commit();
     answerBackend('success', 'Dashboard actualizado.', '', [
-        'employees' => $employees, 'areas' => $areas, 'branches' => $branches, 'hoy' => $today, 'actualizado' => $sqlNow
+        'permisos_documentos'=>$capabilities, 'employees' => $employees, 'areas' => $areas, 'branches' => $branches, 'hoy' => $today, 'actualizado' => $sqlNow
     ], 200);
     exit;
 } catch (Throwable $error) {

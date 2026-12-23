@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/document_common.php';
 requireMethod('POST');
+requirePermission('documentos.subir');
 if (!is_string($_POST['csrf_token'] ?? null) || !verifyCsrfToken($_POST['csrf_token'])) {
     formError('Token de seguridad inválido o tamaño de petición excedido.','INVALID_CSRF_TOKEN',403);
 }
@@ -21,11 +22,9 @@ try {
     $pdo=getConnection();
     $pdo->beginTransaction();
     documentLockEmployee($pdo,$id);
-    $relative=$id.'/'.bin2hex(random_bytes(20)).'.'.$info['extension'];
-    $path=employeeStoragePath($relative,true);
-    if (file_exists($path) || !move_uploaded_file($_FILES['archivo']['tmp_name'],$path)) {
-        throw new RuntimeException('No se pudo almacenar el archivo.');
-    }
+    $relative=$id.'/'.bin2hex(random_bytes(20)).'.enc';
+    $path=employeeDocumentPath($relative,$id,true);
+    encryptFile($_FILES['archivo']['tmp_name'],$path,employeeDocumentContext($relative,$info['mime']));
     $moved=true;
     $stmt=$pdo->prepare('INSERT INTO archivos_empleados (Id_Empleado,Tipo,Nombre_Original,Ruta,Mime,Tamano_Bytes) VALUES (:id,:type,:name,:path,:mime,:size)');
     $stmt->execute(['id'=>$id,'type'=>$type,'name'=>$info['name'],'path'=>$relative,'mime'=>$info['mime'],'size'=>$info['size']]);
@@ -36,6 +35,6 @@ try {
     if ($pdo !== null && $pdo->inTransaction()) $pdo->rollBack();
     if ($moved && $path !== null && !@unlink($path)) error_log('[employees/documents/upload] Archivo privado pendiente de limpieza: '.$path);
     error_log('[employees/documents/upload] '.$error->getMessage());
-    formError('No se pudo guardar el documento. Revisa la configuración del almacenamiento.','DOCUMENT_UPLOAD_ERROR',500);
+    formError('No se pudo guardar el documento cifrado. Revisa la clave y el almacenamiento.','DOCUMENT_UPLOAD_ERROR',500);
 }
 answerBackend('success','Documento subido correctamente.','',['id_archivo'=>$fileId,'tipo'=>$type,'entregado'=>1],201);

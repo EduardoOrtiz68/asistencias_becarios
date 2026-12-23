@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../../../lib/file_encryption.php';
 
 // Almacenamiento local fuera de DOCUMENT_ROOT: los enlaces son a la API autenticada.
 // REGISTROS_ARCHIVOS_DIR permite configurar otra ruta privada absoluta.
@@ -35,7 +36,7 @@ function employeePathInside(string $path, string $root): bool {
 }
 
 function employeeStoragePath(string $relative, bool $create = false): string {
-    if (!preg_match('~^[1-9][0-9]*/[a-f0-9]{40}\.(pdf|jpg|png)$~D', $relative)) throw new RuntimeException('Ruta de archivo inválida.');
+    if (!preg_match('~^[1-9][0-9]*/[a-f0-9]{40}\.(pdf|jpg|png|enc)$~D', $relative)) throw new RuntimeException('Ruta de archivo inválida.');
     $root = employeeStorageRoot($create);
     [$id, $name] = explode('/', $relative);
     $dir = $root . DIRECTORY_SEPARATOR . $id;
@@ -70,4 +71,14 @@ function employeeUploadInfo(array $file): array {
     if ($name === '') $name = 'documento.' . $types[$mime];
     $name = mb_substr($name, 0, 230);
     return ['name'=>$name,'size'=>$size,'mime'=>$mime,'extension'=>$types[$mime]];
+}
+
+
+function employeeDocumentContext(string $relative, string $mime): string {
+    return 'employee-document:' . $relative . "\0" . $mime;
+}
+
+function employeeDocumentPath(string $relative, int $id, bool $create=false): string {
+    if (strpos($relative, $id . '/') !== 0) throw new RuntimeException('La ruta no pertenece al empleado.');
+    return employeeStoragePath($relative, $create);
 }

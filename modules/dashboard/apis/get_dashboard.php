@@ -15,6 +15,8 @@ try {
     $employees = $pdo->query("
         SELECT E.Id_Empleado AS id_empleado, E.Clave AS clave,
                E.Nombre_Empleado AS nombre, E.Activo AS activo,
+               E.Email AS email, E.Fecha_Ingreso AS fecha_ingreso,
+               E.Fecha_Termino AS fecha_termina,
                E.Horas_Requeridas AS horas_requeridas,
                E.Expediente_Entregado AS expediente,
                E.Seguro_Medico_Entregado AS seguro,
@@ -63,8 +65,7 @@ try {
     }
     $stmt->closeCursor();
 
-    // Los datos de ingreso y fin son aproximaciones basadas en asignaciones,
-    // no fechas contractuales. No se inventa el ingreso usando Creado_En.
+    // Las fechas de ingreso/término vienen de Empleados. Los turnos tienen su propia vigencia.
     $stmt = $pdo->prepare("
         SELECT T.*, A.Id_Empleado AS empleado_id, A.Id_Asignacion AS asignacion_id,
                A.Fecha_Inicio AS fecha_inicio, A.Fecha_Fin AS fecha_fin
@@ -73,15 +74,11 @@ try {
         ORDER BY A.Id_Empleado, A.Fecha_Inicio, A.Id_Asignacion
     ");
     $stmt->execute();
-    $periods = [];
     $schedules = [];
     $currentCount = [];
     $priority = ['vigente' => 3, 'proximo' => 2, 'finalizado' => 1];
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $id = (int)$row['empleado_id'];
-        // Orden ascendente: conservar inicio más antiguo y fin de la última asignación.
-        if (!isset($periods[$id])) $periods[$id] = ['ingreso' => $row['fecha_inicio'], 'termina' => null];
-        $periods[$id]['termina'] = $row['fecha_fin'];
 
         $state = dashboardAssignmentState($row, $today);
         if ($state === 'vigente') $currentCount[$id] = ($currentCount[$id] ?? 0) + 1;
@@ -102,9 +99,7 @@ try {
     foreach ($employees as &$employee) {
         $id = (int)$employee['id_empleado'];
         $employee = array_merge($employee, dashboardProgress($employee['horas_requeridas'], $totals[$id]['seconds'] ?? 0));
-        $employee['fecha_ingreso'] = $periods[$id]['ingreso'] ?? null;
-        $employee['fecha_termina'] = $periods[$id]['termina'] ?? null;
-        $employee['tiene_asignacion'] = isset($periods[$id]);
+        $employee['tiene_asignacion'] = isset($schedules[$id]);
         $employee['horario'] = $schedules[$id] ?? null;
         $employee['horarios_solapados'] = ($currentCount[$id] ?? 0) > 1;
         $employee['entradas_abiertas'] = $open[$id] ?? 0;
@@ -113,9 +108,12 @@ try {
         }
     }
     unset($employee);
+    // Catálogos completos, incluso áreas/sucursales que todavía no tienen empleados.
+    $areas = $pdo->query('SELECT Id_Area AS id_area, Nombre AS nombre FROM Areas ORDER BY Nombre')->fetchAll(PDO::FETCH_ASSOC);
+    $branches = $pdo->query('SELECT Id_Sucursal AS id_sucursal, Nombre AS nombre, Activo AS activo FROM Sucursales ORDER BY Nombre')->fetchAll(PDO::FETCH_ASSOC);
     $pdo->commit();
     answerBackend('success', 'Dashboard actualizado.', '', [
-        'employees' => $employees, 'hoy' => $today, 'actualizado' => $sqlNow
+        'employees' => $employees, 'areas' => $areas, 'branches' => $branches, 'hoy' => $today, 'actualizado' => $sqlNow
     ], 200);
     exit;
 } catch (Throwable $error) {

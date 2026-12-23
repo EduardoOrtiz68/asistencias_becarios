@@ -8,7 +8,11 @@
     const numbers = new Intl.NumberFormat('es-MX', {maximumFractionDigits:2});
     const collator = new Intl.Collator('es-MX',{numeric:true,sensitivity:'base'});
     const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-    let employees = [], today = '', page = 1, loading = false, loaded = false;
+    let employees = [], areas = [], branches = [], today = '', page = 1, loading = false, loaded = false;
+    let editing = false, stale = false;
+    const editModal = el('dbEditModal');
+    const editForm = el('dbEditForm');
+    const field = name => editForm.elements.namedItem(name);
 
     function node(tag, css, content) {
         const n = document.createElement(tag);
@@ -96,7 +100,7 @@
         identity.append(chip(Number(e.activo)===1?'Activo':'Inactivo',Number(e.activo)===1?'ok':'neutral'));
         td(row,identity);
         td(row,date(e.fecha_ingreso));
-        td(row,e.fecha_termina ? date(e.fecha_termina) : e.tiene_asignacion ? 'Sin fecha fin':'N/A');
+        td(row,e.fecha_termina ? date(e.fecha_termina) : e.fecha_ingreso ? 'Sin fecha fin':'N/A');
         td(row,e.horas_requeridas===null?'N/A':numbers.format(e.horas_requeridas)+' h','db-num');
         const worked=node('div','db-num',duration(e.segundos_trabajados));
         if (e.entradas_abiertas>0) worked.append(node('span','db-sub',e.entradas_abiertas+' sin salida'));
@@ -112,7 +116,12 @@
         td(row,e.area || 'N/A','db-text-cell');
         const review=node('a','db-button','Ver asistencias');
         review.href='../../revision/views/index.php?id_empleado='+encodeURIComponent(String(e.id_empleado));
-        td(row,review);
+        const edit = node('button','db-button','Editar');
+        edit.type='button';
+        edit.addEventListener('click',()=>openEdit(e));
+        const actions = node('div','db-row-actions');
+        actions.append(edit,review);
+        td(row,actions);
     }
     function options(id, pairs, missingLabel) {
         const sel=el(id), current=sel.value;
@@ -159,8 +168,8 @@
             if(f.dbShiftState && (e.horario?.estado || 'none')!==f.dbShiftState) return false;
             if(f.dbEnding==='next30' && !(e.fecha_termina && e.fecha_termina>=today && e.fecha_termina<=horizon))return false;
             if(f.dbEnding==='past' && !(e.fecha_termina && e.fecha_termina<today))return false;
-            if(f.dbEnding==='unlimited' && !(e.tiene_asignacion && !e.fecha_termina))return false;
-            if(f.dbEnding==='none' && e.tiene_asignacion)return false;
+            if(f.dbEnding==='unlimited' && !(e.fecha_ingreso && !e.fecha_termina))return false;
+            if(f.dbEnding==='none' && (e.fecha_ingreso || e.fecha_termina))return false;
             if(f.dbOpen==='yes' && !e.entradas_abiertas)return false;
             if(f.dbOpen==='no' && e.entradas_abiertas)return false;
             return true;
@@ -203,7 +212,7 @@
         el('dbNext').disabled=page>=pages;
     }
     async function load(){
-        if(loading)return;
+        if(loading)return false;
         loading=true;el('dbRefresh').disabled=true;
         el('dbMessage').classList.remove('db-error');
         set('dbMessage','Actualizando datos…');
@@ -213,14 +222,20 @@
             try{result=await response.json();}catch(_){throw new Error('El servidor no devolvió JSON. Revisa la sesión y el registro de errores PHP.');}
             if(!response.ok||result.status!=='success')throw new Error(result.message||'No se pudo cargar el Dashboard.');
             if(!Array.isArray(result.data?.employees)||!/^\d{4}-\d{2}-\d{2}$/.test(result.data?.hoy ?? ''))throw new Error('Respuesta de Dashboard incompleta.');
+            if(!Array.isArray(result.data.areas)||!Array.isArray(result.data.branches)) throw new Error('Actualiza la API del Dashboard para cargar los catálogos.');
             employees=result.data.employees;
+            areas=result.data.areas;
+            branches=result.data.branches;
+            stale=false;
             today=result.data.hoy;
             loaded=true;
             fillFilters();
             render();
             set('dbUpdated','Última actualización: '+result.data.actualizado+' (hora del servidor).');
             set('dbMessage','');
+            return true;
         }catch(error){
+            stale=true;
             el('dbMessage').classList.add('db-error');
             set('dbMessage',(error.message||'No se pudo conectar.')+(loaded?' Se muestran los últimos datos obtenidos.':''));
             if(!loaded){
@@ -228,8 +243,82 @@
                 const cell=table.insertRow().insertCell();cell.colSpan=17;cell.className='db-empty';cell.textContent='No se pudo cargar la información.';
                 set('dbCount','Sin datos disponibles');
             }
+            return false;
         }finally{loading=false;el('dbRefresh').disabled=false;}
     }
+    function openEdit(employee) {
+        if(loading || editing || editModal.open)return;
+        if(stale) {
+            set('dbMessage','Actualiza el Dashboard antes de editar para evitar sobrescribir datos antiguos.');
+            return;
+        }
+        editForm.reset();
+        set('dbEditTitle','Editar · '+employee.clave);
+        set('dbEditMessage','');
+        field('id_empleado').value=employee.id_empleado;
+        for(const key of ['clave','nombre','email','fecha_ingreso','fecha_termina','horas_requeridas','institucion','escolaridad','observaciones']){
+            field(key).value=employee[key] ?? '';
+        }
+        for(const [key,source] of [['expediente_entregado','expediente'],['seguro_medico_entregado','seguro'],['carta_escolar_entregada','carta']]){
+            field(key).value=String(Number(employee[source])===1?1:0);
+        }
+        const area=field('id_area');
+        area.replaceChildren(new Option('Selecciona un departamento',''));
+        areas.forEach(a=>area.add(new Option(a.nombre,a.id_area)));
+        area.value=String(employee.id_area ?? '');
+        const branch=field('id_sucursal');
+        branch.required=employee.id_sucursal!=null;
+        branch.replaceChildren(new Option(branch.required?'Selecciona una sucursal':'Sin sucursal',''));
+        branches.filter(b=>Number(b.activo)===1||String(b.id_sucursal)===String(employee.id_sucursal))
+            .forEach(b=>branch.add(new Option(b.nombre+(Number(b.activo)===1?'':' (inactiva)'),b.id_sucursal)));
+        branch.value=String(employee.id_sucursal ?? '');
+        el('dbEditSave').disabled=false;
+        editModal.showModal();
+    }
+    function closeEdit(){if(!editing)editModal.close();}
+    async function saveEdit(event){
+        event.preventDefault();
+        if(editing)return;
+        set('dbEditMessage','');
+        const data=Object.fromEntries(new FormData(editForm));
+        if(data.fecha_ingreso && data.fecha_termina && data.fecha_termina<data.fecha_ingreso){
+            set('dbEditMessage','La fecha de término no puede ser anterior a la fecha de ingreso.');
+            return;
+        }
+        editing=true;
+        el('dbEditSave').disabled=true;
+        el('dbEditCancel').disabled=true;
+        el('dbEditClose').disabled=true;
+        let confirmed=false;
+        try{
+            const response=await fetch('../../employees/apis/update_employee.php',{
+                method:'POST',credentials:'same-origin',
+                headers:{Accept:'application/json','Content-Type':'application/json'},
+                body:JSON.stringify(data)
+            });
+            let result;
+            try{result=await response.json();}catch(_){throw new Error('El servidor no devolvió JSON. Revisa los datos antes de volver a guardar.');}
+            if(!response.ok||result.status!=='success')throw new Error(result.message||'No se pudo actualizar el empleado.');
+            confirmed=true;
+            editModal.close();
+            if(await load()){
+                set('dbMessage',result.message+(result.data?.clave_modificada?' Descarga un QR nuevo desde Empleados.':''));
+            }else{
+                set('dbMessage','Empleado guardado, pero no se pudo actualizar el listado. Presiona Actualizar para consultar los cambios.');
+            }
+        }catch(error){
+            set(confirmed?'dbMessage':'dbEditMessage',error.message||'No se pudo confirmar la actualización.');
+        }finally{
+            editing=false;
+            el('dbEditSave').disabled=false;
+            el('dbEditCancel').disabled=false;
+            el('dbEditClose').disabled=false;
+        }
+    }
+    el('dbEditClose').addEventListener('click',closeEdit);
+    el('dbEditCancel').addEventListener('click',closeEdit);
+    editModal.addEventListener('cancel',event=>{if(editing)event.preventDefault();});
+    editForm.addEventListener('submit',saveEdit);
     function apply(){page=1;render();}
     filters.forEach(id=>el(id).addEventListener(id==='dbSearch'?'input':'change',apply));
     ['dbSize','dbSort'].forEach(id=>el(id).addEventListener('change',apply));

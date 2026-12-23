@@ -10,13 +10,18 @@ $pageTitle = 'Empleados';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Empleados</title>
-    <link rel="stylesheet" href="../assets/css/styles.css?v=1">
-    <link rel="stylesheet" href="../assets/css/employee-management.css">
-    <style>
-    </style>
+    <link rel="stylesheet" href="../assets/css/styles.css">
+    <link rel="stylesheet" href="../assets/css/employee-management.css?v=2.1">
 </head>
 <body class="app-shell">
     <?php require __DIR__ . '/../../../partials/navbar.php'; ?>
+
+    <div id="loading" class="loading-overlay" style="display: none;">
+        <div class="loading-content">
+            <div class="spinner"></div>
+            <span>Cargando información...</span>
+        </div>
+    </div>
 
     <main class="main-content">
         <div class="page-header">
@@ -127,6 +132,13 @@ $pageTitle = 'Empleados';
                 <label for="email">Correo electrónico</label>
                 <input type="email" id="email" name="email" maxlength="120" placeholder="empleado@empresa.com">
             </div>
+            <fieldset class="employee-expediente"><legend>Periodo del empleado</legend>
+                <div class="employee-date-grid">
+                    <div class="form-group"><label for="fecha_ingreso">Fecha de ingreso</label><input type="date" id="fecha_ingreso" name="fecha_ingreso" min="1000-01-01" max="9999-12-31"></div>
+                    <div class="form-group"><label for="fecha_termina">Fecha de término</label><input type="date" id="fecha_termina" name="fecha_termina" min="1000-01-01" max="9999-12-31"></div>
+                </div>
+                <p class="employee-help">Opcionales. No modifican la vigencia del turno ni las asistencias.</p>
+            </fieldset>
             <fieldset class="employee-expediente"><legend>Expediente y estudios</legend><div class="form-group"><label for="horas_requeridas">Horas requeridas</label><input id="horas_requeridas" name="horas_requeridas" type="number" min="0" max="999.99" step="0.01"></div>
 <div class="form-group"><label for="institucion">Institución</label><input id="institucion" name="institucion" type="text" maxlength="150"></div>
 <div class="form-group"><label for="escolaridad">Escolaridad</label><input id="escolaridad" name="escolaridad" type="text" maxlength="100"></div>
@@ -149,15 +161,12 @@ $pageTitle = 'Empleados';
             <h2>Sucursales</h2>
             <button type="button" id="btnCloseBranches" class="icon-button" aria-label="Cerrar">×</button>
         </div>
-        <div class="areas-toolbar">
-            <button type="button" id="btnNewBranch" class="btn btn-primary">Nueva sucursal</button>
-        </div>
+        <button type="button" id="btnNewBranch" class="btn btn-primary">Nueva sucursal</button>
         <p id="branchesMessage" role="status"></p>
         <div class="table-container">
             <table class="data-table"><thead><tr><th>Nombre</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="branchesTable"></tbody></table>
         </div>
     </dialog>
-
     <dialog id="branchFormModal" class="modal">
         <div class="modal-header">
             <h2 id="branchTitle">Nueva sucursal</h2>
@@ -173,7 +182,6 @@ $pageTitle = 'Empleados';
             <div class="modal-footer"><button type="submit" id="btnSaveBranch" class="btn btn-primary">Guardar sucursal</button></div>
         </form>
     </dialog>
-
     <dialog id="qrModal" class="modal qr-modal">
         <div class="modal-header">
             <h2>Código QR</h2>
@@ -185,10 +193,10 @@ $pageTitle = 'Empleados';
             <div id="employeeQRCode"></div>
             <h3 id="qrEmployeeName"></h3>
             <p id="qrEmployeeKey"></p>
-            <button type="button" id="btnDownloadQR" class="btn btn-primary">Descargar QR</button>
+            <button id="btnDownloadQR" type="button" class="btn btn-primary"><i class="fi fi-rr-download"></i> Descargar QR</button>
+            <p id="qrDownloadMessage" role="status" class="employee-help"></p>
         </div>
     </dialog>
-    
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="../assets/js/employees.js?v=2.1" defer></script>

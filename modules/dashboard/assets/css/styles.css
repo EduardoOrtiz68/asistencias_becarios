@@ -77,3 +77,27 @@
 .db-dialog p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
 @media(max-width:1100px){.db-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.db-main{padding:12px}.db-stats{gap:8px}.db-stat{padding:12px}.db-stat strong{font-size:24px}.db-filters{grid-template-columns:1fr 1fr;gap:9px}.db-search{grid-column:1/-1}.db-filter-box,.db-table-heading{padding:12px}.db-table td:first-child,.db-table th:first-child{min-width:155px;max-width:170px}.db-table td,.db-table th{padding:10px}.db-table-scroll{max-height:60vh}}
+
+.db-editor { width:min(680px,calc(100% - 24px)); }
+.db-editor .db-dialog-header { margin-bottom:18px; }
+.db-editor .db-edit-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.db-editor .db-edit-grid label { display:grid;gap:5px;font-size:12px;font-weight:600;min-width:0;color:#45484d; }
+.db-editor .db-edit-wide {grid-column:1/-1;}
+.db-editor input:not([type=hidden]),.db-editor select,.db-editor textarea {font:400 13px Arial,Helvetica,sans-serif;color:#202124;background:#fff;border:1px solid #d7d9dd;border-radius:7px;padding:9px 11px;min-width:0;width:100%;}
+.db-editor textarea {resize:vertical;}
+.db-editor fieldset {border:1px solid #ddd;border-radius:8px;margin:16px 0;padding:12px;min-width:0;}
+.db-editor legend {font-size:13px;font-weight:700;}
+.db-editor .db-edit-help {font-size:12px;color:#687078;line-height:1.5;}
+.db-editor .db-edit-help a {color:#b50925;}
+.db-editor .db-primary {background:#b50925;color:white;border-color:#b50925;}
+.db-editor .db-primary:hover {background:#8d0019;}
+.db-edit-footer {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;}
+#dbEditMessage {font-size:13px;color:#b50925;}
+#dbEditMessage:empty {display:none;}
+.db-row-actions {display:flex;gap:6px;flex-direction:column;align-items:stretch;}
+@media (min-width:1000px) {
+    .db-table th:last-child,.db-table td:last-child:not(.db-empty) {position:sticky;right:0;border-left:1px solid #e7e8ea;}
+    .db-table th:last-child {z-index:3;}
+    .db-table td:last-child:not(.db-empty) {z-index:1;background:#fff;}
+}
+@media(max-width:480px){.db-editor .db-edit-grid{grid-template-columns:1fr;}}

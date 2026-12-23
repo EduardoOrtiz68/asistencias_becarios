@@ -81,6 +81,9 @@ function renderEmployees(list = employees) {
             employeeAction('Ver QR', 'fi fi-rr-qrcode', 'btn-ghost', () => {
                 if (!employeeBusy) showEmployeeQR(employee.clave, employee.nombre);
             }),
+            employeeAction('Descargar QR', 'fi fi-rr-download', 'btn-ghost', () => {
+                if (!employeeBusy) downloadEmployeeQR(employee.clave, showMessage);
+            }),
             employeeAction('Editar', 'fi fi-rr-pencil', 'btn-ghost', () => openEmployeeModal(employee)),
             employeeAction(
                 active ? 'Dar de baja' : 'Reactivar',
@@ -136,13 +139,14 @@ async function openEmployeeModal(employee = null) {
         document.getElementById('clave').value = employee.clave;
         document.getElementById('nombre').value = employee.nombre;
         document.getElementById('email').value = employee.email || '';
-        for (const field of ['horas_requeridas', 'institucion', 'escolaridad', 'observaciones']) {
+        for (const field of ['fecha_ingreso', 'fecha_termina', 'horas_requeridas', 'institucion', 'escolaridad', 'observaciones']) {
             document.getElementById(field).value = employee[field] ?? '';
         }
         for (const field of ['expediente_entregado', 'seguro_medico_entregado', 'carta_escolar_entregada']) {
             document.getElementById(field).value = String(Number(employee[field]) === 1 ? 1 : 0);
         }
     }
+    document.getElementById('id_sucursal').required = !editing || employee.id_sucursal != null;
     employeeModal.showModal();
     try {
         if (!await getAreas()) {
@@ -175,6 +179,12 @@ async function openEmployeeModal(employee = null) {
 async function saveEmployee(event) {
     event.preventDefault();
     if (employeeBusy || saveButton.disabled) return;
+    const start = document.getElementById('fecha_ingreso').value;
+    const end = document.getElementById('fecha_termina').value;
+    if (start && end && end < start) {
+        showFormMessage('La fecha de término no puede ser anterior a la fecha de ingreso.');
+        return;
+    }
     const editing = document.getElementById('employeeId').value !== '';
     const endpoint = editing ? EMPLOYEE_ENDPOINTS.update : EMPLOYEE_ENDPOINTS.save;
     employeeBusy = true;
@@ -262,6 +272,7 @@ function showEmployeeQR(clave, nombre) {
         showMessage('No se pudo cargar el generador QR.');
         return;
     }
+    document.getElementById('qrDownloadMessage').textContent = '';
     const container = document.getElementById('employeeQRCode');
     container.replaceChildren();
     document.getElementById('qrEmployeeName').textContent = nombre;
@@ -273,6 +284,48 @@ function showEmployeeQR(clave, nombre) {
     });
     if (!qrModal.open) qrModal.showModal();
 }
+
+// Generar el mismo contenido QR original con un tamaño mayor y margen blanco
+// de seguridad. No se envía la clave a otro servicio.
+function downloadEmployeeQR(clave, feedback) {
+    try {
+        if (typeof QRCode !== 'function') throw new Error('No se pudo cargar el generador QR.');
+        const holder = document.createElement('div');
+        new QRCode(holder, {
+            text: String(clave), width: 512, height: 512,
+            colorDark: '#000000', colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+        });
+        const original = holder.querySelector('canvas');
+        if (!original || !original.width || !original.height) {
+            throw new Error('Este navegador no pudo generar la imagen PNG.');
+        }
+        const margin = 100;
+        const canvas = document.createElement('canvas');
+        canvas.width = original.width + margin * 2;
+        canvas.height = original.height + margin * 2;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('No se pudo preparar la imagen PNG.');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(original, margin, margin);
+        const safeKey = String(clave).replace(/[^a-zA-Z0-9_-]/g, '_') || 'empleado';
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = 'QR_' + safeKey + '.png';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        feedback('Imagen QR preparada para descargar.');
+    } catch (error) {
+        feedback(error.message || 'No se pudo descargar el código QR.');
+    }
+}
+
+document.getElementById('btnDownloadQR').addEventListener('click', () => {
+    downloadEmployeeQR(document.getElementById('qrEmployeeKey').textContent,
+        message => { document.getElementById('qrDownloadMessage').textContent = message; });
+});
 
 document.getElementById('btnNewEmployee').addEventListener('click', () => openEmployeeModal());
 document.getElementById('btnCancelEmployee').addEventListener('click', () => {
@@ -298,13 +351,13 @@ async function fetchBranches() {
 }
 async function loadEmployeeBranches(employee) {
     const select = branchEl('id_sucursal');
-    select.replaceChildren(new Option('Selecciona una sucursal', ''));
+    select.replaceChildren(new Option(employee && employee.id_sucursal == null ? 'Sin sucursal' : 'Selecciona una sucursal', ''));
     const rows = await fetchBranches();
     rows.filter(b => Number(b.activo) === 1 ||
         (employee && String(b.id_sucursal) === String(employee.id_sucursal)))
         .forEach(b => select.add(new Option(b.nombre + (Number(b.activo) === 1 ? '' : ' (inactiva)'), b.id_sucursal)));
     select.value = employee && employee.id_sucursal ? String(employee.id_sucursal) : '';
-    return select.options.length > 1;
+    return select.options.length > 1 || Boolean(employee && employee.id_sucursal == null);
 }
 async function renderBranches() {
     const table = branchEl('branchesTable');
@@ -367,47 +420,3 @@ branchEl('branchForm').addEventListener('submit', async e => {
         branchEl('btnSaveBranch').disabled = false;
     }
 });
-
-
-const btnDownloadQR = document.getElementById("btnDownloadQR");
-
-btnDownloadQR.addEventListener("click", () => {
-    const container = document.getElementById("employeeQRCode");
-    const canvas = container.querySelector("canvas");
-    const img = container.querySelector("img");
-
-    const rawName = document.getElementById("qrEmployeeKey")?.textContent
-        || document.getElementById("qrEmployeeName")?.textContent
-        || "codigo-qr";
-
-    const fileName = `${rawName.trim().toLowerCase().replace(/[^a-z0-9_-]+/gi, "-")}-qr.png`;
-
-    if (canvas) {
-        descargarDataUrl(canvas.toDataURL("image/png"), fileName);
-        return;
-    }
-
-    if (img?.src) {
-        if (img.src.startsWith("data:") || img.src.startsWith("blob:")) {
-            descargarDataUrl(img.src, fileName);
-            return;
-        }
-
-        // Si el <img> viene de una URL externa, dibujarlo en canvas evita problemas de descarga
-        const tempCanvas = document.createElement("canvas");
-        tempCanvas.width = img.naturalWidth || 300;
-        tempCanvas.height = img.naturalHeight || 300;
-        const ctx = tempCanvas.getContext("2d");
-        ctx.drawImage(img, 0, 0);
-        descargarDataUrl(tempCanvas.toDataURL("image/png"), fileName);
-    }
-});
-
-function descargarDataUrl(dataUrl, fileName) {
-    const link = document.createElement("a");
-    link.href = dataUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-}

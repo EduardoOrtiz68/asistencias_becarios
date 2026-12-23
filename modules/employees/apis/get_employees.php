@@ -13,6 +13,8 @@ try {
                E.Id_Area AS id_area,
                A.Nombre AS area,
                E.Email AS email,
+               E.Fecha_Ingreso AS fecha_ingreso,
+               E.Fecha_Termino AS fecha_termina,
                E.Id_Sucursal AS id_sucursal,
                S.Nombre AS sucursal,
                E.Horas_Requeridas AS horas_requeridas,

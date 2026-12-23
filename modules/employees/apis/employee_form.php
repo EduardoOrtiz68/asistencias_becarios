@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/employee_dates.php';
 
 function formError(string $message, string $code, int $status = 422, ?PDO $pdo = null): void {
     if ($pdo !== null && $pdo->inTransaction()) $pdo->rollBack();
@@ -43,10 +44,15 @@ function formFlag($value): int {
 
 function saveEmployeeRecord(bool $editing): void {
     $data = formBody();
+    if (!array_key_exists('fecha_termina', $data) && array_key_exists('fecha_termino', $data)) {
+        $data['fecha_termina'] = $data['fecha_termino'];
+    }
     $id = $editing ? formId($data['id_empleado'] ?? null) : null;
     $shift = $editing ? null : formId($data['id_turno'] ?? null);
     $area = formId($data['id_area'] ?? null);
-    $branch = formId($data['id_sucursal'] ?? null);
+    $branchRaw = $data['id_sucursal'] ?? null;
+    // Permitir conservar una sucursal NULL en empleados antiguos; las altas requieren sucursal.
+    $branch = $editing && ($branchRaw === null || $branchRaw === '') ? null : formId($branchRaw);
     $key = formText($data, 'clave', 30, true);
     $name = formText($data, 'nombre', 120, true);
     $email = formText($data, 'email', 120);
@@ -79,20 +85,36 @@ function saveEmployeeRecord(bool $editing): void {
         $pdo->beginTransaction();
         $old = null;
         if ($editing) {
-            $stmt = $pdo->prepare('SELECT Clave, Id_Sucursal FROM Empleados WHERE Id_Empleado = :id FOR UPDATE');
+            $stmt = $pdo->prepare('SELECT Clave, Id_Sucursal, Fecha_Ingreso, Fecha_Termino FROM Empleados WHERE Id_Empleado = :id FOR UPDATE');
             $stmt->execute(['id' => $id]);
             $old = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$old) formError('Empleado no encontrado.', 'EMPLOYEE_NOT_FOUND', 404, $pdo);
+        }
+        try {
+            // Si una API anterior omite los nuevos campos, conservar sus fechas actuales.
+            $values['Fecha_Ingreso'] = array_key_exists('fecha_ingreso', $data)
+                ? employeeDate($data['fecha_ingreso']) : ($old['Fecha_Ingreso'] ?? null);
+            $values['Fecha_Termino'] = array_key_exists('fecha_termina', $data)
+                ? employeeDate($data['fecha_termina']) : ($old['Fecha_Termino'] ?? null);
+            employeeDateRange($values['Fecha_Ingreso'], $values['Fecha_Termino']);
+        } catch (InvalidArgumentException $error) {
+            formError($error->getMessage(), 'INVALID_EMPLOYMENT_DATES', 422, $pdo);
         }
         $stmt = $pdo->prepare('SELECT Id_Area FROM Areas WHERE Id_Area = :id FOR UPDATE');
         $stmt->execute(['id' => $area]);
         if ($stmt->fetchColumn() === false) formError('Departamento inválido.', 'INVALID_AREA', 422, $pdo);
 
-        $stmt = $pdo->prepare('SELECT Activo FROM Sucursales WHERE Id_Sucursal = :id FOR UPDATE');
-        $stmt->execute(['id' => $branch]);
-        $active = $stmt->fetchColumn();
-        if ($active === false || ((int)$active !== 1 && (!$old || (int)$old['Id_Sucursal'] !== $branch))) {
-            formError('Selecciona una sucursal activa.', 'INVALID_BRANCH', 422, $pdo);
+        if ($branch === null) {
+            if (!$old || $old['Id_Sucursal'] !== null) {
+                formError('Selecciona una sucursal válida.', 'INVALID_BRANCH', 422, $pdo);
+            }
+        } else {
+            $stmt = $pdo->prepare('SELECT Activo FROM Sucursales WHERE Id_Sucursal = :id FOR UPDATE');
+            $stmt->execute(['id' => $branch]);
+            $active = $stmt->fetchColumn();
+            if ($active === false || ((int)$active !== 1 && (!$old || (int)$old['Id_Sucursal'] !== $branch))) {
+                formError('Selecciona una sucursal activa.', 'INVALID_BRANCH', 422, $pdo);
+            }
         }
 
         $columns = array_keys($values); // Lista fija, nunca proviene directamente del cliente.
@@ -115,7 +137,8 @@ function saveEmployeeRecord(bool $editing): void {
         $pdo->commit();
         answerBackend('success', $editing ? 'Empleado actualizado correctamente.' : 'Empleado registrado correctamente.', '', [
             'id_empleado' => $id, 'clave' => $key, 'nombre' => $name, 'qr_content' => $key,
-            'clave_modificada' => $editing && $old['Clave'] !== $key
+            'clave_modificada' => $editing && $old['Clave'] !== $key,
+            'fecha_ingreso' => $values['Fecha_Ingreso'], 'fecha_termina' => $values['Fecha_Termino']
         ], $editing ? 200 : 201);
         exit;
     } catch (Throwable $error) {

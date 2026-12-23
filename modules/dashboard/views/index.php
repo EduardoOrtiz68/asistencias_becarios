@@ -10,7 +10,7 @@ $pageTitle = 'Dashboard';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | Control de asistencia</title>
-    <link rel="stylesheet" href="../assets/css/styles.css?v=1.0">
+    <link rel="stylesheet" href="../assets/css/styles.css?v=1.1">
 </head>
 <body class="app-shell">
     <?php require __DIR__ . '/../../../partials/navbar.php'; ?>
@@ -52,7 +52,7 @@ $pageTitle = 'Dashboard';
                     <label>Escolaridad<select id="dbEducation"><option value="">Todas</option></select></label>
                     <label>Turno<select id="dbShift"><option value="">Todos</option></select></label>
                     <label>Vigencia del turno<select id="dbShiftState"><option value="">Todas</option><option value="vigente">Vigente</option><option value="proximo">Próximo</option><option value="finalizado">Finalizado</option><option value="none">Sin asignación</option></select></label>
-                    <label>Fecha de término<select id="dbEnding"><option value="">Todas</option><option value="next30">Próximos 30 días</option><option value="past">Ya terminó</option><option value="unlimited">Sin fecha fin</option><option value="none">Sin asignación</option></select></label>
+                    <label>Fecha de término<select id="dbEnding"><option value="">Todas</option><option value="next30">Próximos 30 días</option><option value="past">Ya terminó</option><option value="unlimited">Sin fecha fin (con ingreso)</option><option value="none">Sin fechas registradas</option></select></label>
                     <label>Entradas sin salida<select id="dbOpen"><option value="">Todas</option><option value="yes">Con entradas abiertas</option><option value="no">Sin entradas abiertas</option></select></label>
                 </div>
             </details>
@@ -71,8 +71,8 @@ $pageTitle = 'Dashboard';
                 <table class="db-table">
                     <thead><tr>
                         <th scope="col">Identificador / empleado</th>
-                        <th scope="col">Fecha ingreso*</th>
-                        <th scope="col">Fecha término*</th>
+                        <th scope="col">Fecha ingreso</th>
+                        <th scope="col">Fecha término</th>
                         <th scope="col">Horas requeridas</th>
                         <th scope="col">Horas trabajadas</th>
                         <th scope="col">Horas pendientes</th>
@@ -99,7 +99,7 @@ $pageTitle = 'Dashboard';
                 </div>
             </div>
         </section>
-        <p class="db-footnote">* Fechas inferidas de asignaciones de turnos: primera fecha de inicio y fecha de fin de la última asignación. Las horas trabajadas acumulan todo el historial con entrada y salida, sin descontar descansos automáticamente. Los registros abiertos no cuentan hasta registrar la salida.</p>
+        <p class="db-footnote">Las fechas de ingreso y término pertenecen al empleado y son independientes de las asignaciones de turnos. Las horas trabajadas acumulan todo el historial con entrada y salida, sin descontar descansos automáticamente. Los registros abiertos no cuentan hasta registrar la salida.</p>
         <p class="db-footnote" id="dbUpdated"></p>
     </main>
 
@@ -108,6 +108,50 @@ $pageTitle = 'Dashboard';
         <p id="dbNotesText"></p>
     </dialog>
 
-    <script src="../assets/js/dashboard.js?v=1.0" defer></script>
+    <dialog id="dbEditModal" class="db-dialog db-editor" aria-labelledby="dbEditTitle">
+        <div class="db-dialog-header">
+            <h2 id="dbEditTitle">Editar empleado</h2>
+            <button id="dbEditClose" type="button" class="db-button" aria-label="Cerrar formulario">Cerrar</button>
+        </div>
+        <form id="dbEditForm">
+            <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+            <input type="hidden" name="id_empleado" id="dbEditId">
+            <div class="db-edit-grid">
+                <label>Identificador<input name="clave" maxlength="30" required></label>
+                <label>Nombre completo<input name="nombre" maxlength="120" required></label>
+                <label>Departamento<select name="id_area" required></select></label>
+                <label>Sucursal<select name="id_sucursal"></select></label>
+                <label class="db-edit-wide">Correo electrónico<input name="email" type="email" maxlength="120"></label>
+            </div>
+            <p class="db-edit-help">Si cambias el identificador, descarga un QR nuevo desde Empleados; el anterior dejará de corresponder al empleado.</p>
+            <fieldset>
+                <legend>Periodo y horas</legend>
+                <div class="db-edit-grid">
+                    <label>Fecha de ingreso<input name="fecha_ingreso" type="date" min="1000-01-01" max="9999-12-31"></label>
+                    <label>Fecha de término<input name="fecha_termina" type="date" min="1000-01-01" max="9999-12-31"></label>
+                    <label>Horas requeridas<input name="horas_requeridas" type="number" min="0" max="999.99" step="0.01"></label>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Expediente y estudios</legend>
+                <div class="db-edit-grid">
+                    <label>Institución<input name="institucion" maxlength="150"></label>
+                    <label>Escolaridad<input name="escolaridad" maxlength="100"></label>
+                    <label>Expediente entregado<select name="expediente_entregado"><option value="0">No</option><option value="1">Sí</option></select></label>
+                    <label>Seguro médico entregado<select name="seguro_medico_entregado"><option value="0">No</option><option value="1">Sí</option></select></label>
+                    <label>Carta escolar entregada<select name="carta_escolar_entregada"><option value="0">No</option><option value="1">Sí</option></select></label>
+                    <label class="db-edit-wide">Observaciones<textarea name="observaciones" rows="3" maxlength="10000"></textarea></label>
+                </div>
+            </fieldset>
+            <p class="db-edit-help">El horario y el estado del empleado se conservan. Gestiona el turno en <a href="../../schedules/views/index.php">Horarios</a>.</p>
+            <p id="dbEditMessage" role="alert"></p>
+            <div class="db-edit-footer">
+                <button id="dbEditCancel" type="button" class="db-button">Cancelar</button>
+                <button id="dbEditSave" type="submit" class="db-button db-primary">Guardar cambios</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="../assets/js/dashboard.js?v=1.1" defer></script>
 </body>
 </html>

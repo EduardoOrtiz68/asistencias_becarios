@@ -53,7 +53,7 @@ $pageTitle = 'Reportes';
             <p class="rp-note">Las horas son tiempo real entre entrada y salida, sin descontar comidas y sin duplicar solapamientos. Las entradas sin salida no suman horas. Sin registro no equivale a falta. Las jornadas que cruzan medianoche se reparten por fecha.</p>
         </section>
     </main>
-    <script src="../assets/js/report-pdf.js?v=1.0" defer></script>
+    <script src="../assets/js/report-pdf.js?v=1.1" defer></script>
     <script src="../assets/js/reports.js?v=1.0" defer></script>
 </body>
 </html>

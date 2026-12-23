@@ -1,53 +1,56 @@
 <?php
+declare(strict_types=1);
 
-require_once "config.php";
+// Comparte la autenticación y la base de datos con dashboard.php.
+require_once __DIR__ . '/../../../config/auth.php';
+require_once __DIR__ . '/../../../config/db.php';
+requireAuth();
 
-$empleado = verificarSesion();
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+$userId = (int) ($_SESSION['user_id'] ?? 0);
+if ($userId < 1) {
+    http_response_code(401);
+    exit('Inicia sesión para consultar tu credencial.');
+}
 
-// ==========================================
-// OBTENER NOMBRE CORTO
-// ==========================================
+$pdo = getConnection();
+$sql = <<<'SQL'
+SELECT e.Nombre_Empleado AS nombre,
+       e.Clave AS codigo,
+       a.Nombre AS area,
+       COALESCE(p.Puesto, 'Colaborador') AS tipo_colaborador
+FROM Credencial_Usuarios cu
+JOIN Empleados e ON e.Id_Empleado = cu.Id_Empleado
+JOIN Areas a ON a.Id_Area = e.Id_Area
+LEFT JOIN Documentacion_Perfiles p ON p.Id_Empleado = e.Id_Empleado
+WHERE cu.user_id = ? AND e.Activo = 1
+LIMIT 1
+SQL;
+$stmt = $pdo->prepare($sql);
+$stmt->execute([$userId]);
+$empleado = $stmt->fetch(PDO::FETCH_ASSOC);
+if (!$empleado) {
+    http_response_code(404);
+    exit('Tu cuenta no tiene un empleado activo asociado. Solicita al administrador que vincule tu usuario con Id_Empleado.');
+}
 
-$partes = preg_split(
-    '/\s+/',
-    trim($empleado["nombre"])
-);
-
-$nombreCorto = implode(
-    " ",
-    array_slice($partes, 0, 2)
-);
-
-// ==========================================
-// TIPO DE COLABORADOR
-// ==========================================
-
-$tipoColaborador =
-    $empleado["tipo_colaborador"] ?? "Colaborador";
-
-$area = $empleado["area"];
-
-$descripcionPuesto =
-    $tipoColaborador . ": " . $area;
-
-// ==========================================
-// DATOS DE LA CREDENCIAL
-// ==========================================
-
+$partes = preg_split('/\s+/', trim((string) $empleado['nombre']));
+$nombreCorto = implode(' ', array_slice($partes ?: [], 0, 2));
+$tipoColaborador = (string) $empleado['tipo_colaborador'];
+$area = (string) $empleado['area'];
+$descripcionPuesto = $tipoColaborador . ': ' . $area;
 $datos = [
-
-    "nombre" => $nombreCorto,
-
-    "area" => $area,
-
-    "tipo" => $tipoColaborador,
-
-    "descripcion" => $descripcionPuesto,
-
-    "codigo" => $empleado["codigo"]
-
+    'nombre' => $nombreCorto,
+    'area' => $area,
+    'tipo' => $tipoColaborador,
+    'descripcion' => $descripcionPuesto,
+    'codigo' => (string) $empleado['codigo'],
 ];
-
+function limpiar(string $texto): string {
+    return htmlspecialchars($texto, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
 ?>
 
 <!DOCTYPE html>

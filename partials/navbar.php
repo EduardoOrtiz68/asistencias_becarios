@@ -83,6 +83,20 @@
                 <span class="link-text">Documentación</span>
             </a>
 
+            <!-- MÓDULO DE IMPORTACIÓN XLS -->
+
+<a
+    href="../../../modules/admin/apis/index.php"
+    class="sidebar-link"
+    title="Importación de datos"
+>
+    <i class="fi fi-rr-file-spreadsheet"></i>
+
+    <span class="link-text">
+        Importación de datos
+    </span>
+</a>
+
         </nav>
 
         <!-- CERRAR SESIÓN -->

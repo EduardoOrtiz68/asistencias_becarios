@@ -180,7 +180,7 @@ $user = requireAuth();
                     </p>
 
                     <a
-                        href="credencial.php"
+                        href="/modules/admin/views/credencial.php"
                         target="_blank"
                         rel="noopener"
                         class="credential-button"

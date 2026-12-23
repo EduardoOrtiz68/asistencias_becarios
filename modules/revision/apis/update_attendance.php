@@ -76,21 +76,10 @@ if ($entry > $now || ($exit !== null && $exit > $now)) {
 $actorId = filter_var(
     $_SESSION['user_id'] ?? null,
     FILTER_VALIDATE_INT,
-    [
-        'options' => [
-            'min_range' => 1
-        ]
-    ]
+    ['options' => ['min_range' => 1]]
 );
-
 if ($actorId === false) {
-
-    adjustmentError(
-        'No se pudo identificar al usuario de la sesión.',
-        'INVALID_SESSION',
-        403
-    );
-
+    adjustmentError('No se pudo identificar al usuario de la sesión.', 'INVALID_SESSION', 403);
 }
 
 $pdo = null;
@@ -129,48 +118,85 @@ try {
     if ($old['Fecha_Llegada'] !== $originalEntry || $old['Fecha_Salida'] !== $originalExit) {
         adjustmentError('Otra persona modificó el registro. Actualiza el historial y vuelve a intentarlo.', 'STALE_ATTENDANCE', 409, $pdo);
     }
-    if ($entry === $old['Fecha_Llegada'] && $exit === $old['Fecha_Salida']) {
-        adjustmentError('No hay cambios que guardar.', 'NO_CHANGES', 422, $pdo);
+    // El cierre semanal se comprueba en el servidor con el registro bloqueado.
+    $nowLocked = new DateTimeImmutable('now', $zone);
+    $weekStart = $nowLocked->setTime(0, 0, 0)->modify('monday this week');
+    $weekEnd = $weekStart->modify('+7 days');
+    $startSQL = $weekStart->format('Y-m-d H:i:s');
+    $endSQL = $weekEnd->format('Y-m-d H:i:s');
+
+    if ($old['Fecha_Llegada'] < $startSQL || $old['Fecha_Llegada'] >= $endSQL) {
+        adjustmentError('Esta asistencia pertenece a una semana cerrada.', 'ATTENDANCE_LOCKED', 403, $pdo);
+    }
+    if ($entry < $startSQL || $entry >= $endSQL) {
+        adjustmentError('La nueva entrada debe pertenecer a la semana actual.', 'INVALID_WEEK', 422, $pdo);
     }
 
-    // Mantener el turno y la tolerancia originales. Si cambia la entrada,
-    // recalcular puntualidad con la hora de entrada del turno registrado.
+    // Obtener el turno asignado para la fecha corregida, no el de hoy.
+    $date = substr($entry, 0, 10);
+    $stmt = $pdo->prepare("
+        SELECT T.Id_Turno, T.Hora_Entrada, T.Minutos_Tolerancia_Default
+        FROM Asignacion_Turnos AT
+        INNER JOIN Turnos T ON T.Id_Turno = AT.Id_Turno
+        WHERE AT.Id_Empleado = :id
+        AND AT.Fecha_Inicio <= :inicio
+        AND (AT.Fecha_Fin IS NULL OR AT.Fecha_Fin >= :fin)
+        ORDER BY AT.Fecha_Inicio DESC, AT.Id_Asignacion DESC
+        LIMIT 2
+    ");
+    $stmt->execute([':id' => $idEmployee, ':inicio' => $date, ':fin' => $date]);
+    $shifts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if (count($shifts) > 1) {
+        adjustmentError('Hay más de un turno asignado para esa fecha. Revisa los horarios.', 'OVERLAPPING_SHIFTS', 409, $pdo);
+    }
+
+    $shift = $shifts[0] ?? null;
+    $shiftId = null;
+    $tolerance = 0;
+    $onTime = null;
+    if ($shift !== null) {
+        $shiftId = (int)$shift['Id_Turno'];
+        $tolerance = (int)$shift['Minutos_Tolerancia_Default'];
+        $scheduled = new DateTimeImmutable($date . ' ' . $shift['Hora_Entrada'], $zone);
+        $limit = $scheduled->modify('+' . $tolerance . ' minutes');
+        $onTime = $entry <= $limit->format('Y-m-d H:i:s') ? 1 : 0;
+    }
+
+    // Permitir corregir una puntualidad obsoleta aunque las horas no cambien.
+    $oldShift = $old['Id_Turno'] === null ? null : (int)$old['Id_Turno'];
     $oldOnTime = $old['Llegada_A_Tiempo'] === null ? null : (int)$old['Llegada_A_Tiempo'];
-    $onTime = $oldOnTime;
-    if ($entry !== $old['Fecha_Llegada']) {
-        $onTime = null;
-        if ($old['Id_Turno'] !== null) {
-            $stmt = $pdo->prepare("SELECT Hora_Entrada FROM Turnos WHERE Id_Turno = :id");
-            $stmt->execute([':id' => $old['Id_Turno']]);
-            $scheduledStart = $stmt->fetchColumn();
-            if ($scheduledStart !== false) {
-                $scheduled = new DateTimeImmutable(substr($entry, 0, 10) . ' ' . $scheduledStart, $zone);
-                $limit = $scheduled->modify('+' . (int)$old['Minutos_Tolerancia_Dados'] . ' minutes');
-                $onTime = $entry <= $limit->format('Y-m-d H:i:s') ? 1 : 0;
-            }
+    $fields = [
+        'Fecha_Llegada' => [$old['Fecha_Llegada'], $entry],
+        'Fecha_Salida' => [$old['Fecha_Salida'], $exit],
+        'Id_Turno' => [$oldShift, $shiftId],
+        'Minutos_Tolerancia_Dados' => [(int)$old['Minutos_Tolerancia_Dados'], $tolerance],
+        'Llegada_A_Tiempo' => [$oldOnTime, $onTime]
+    ];
+    $changes = [];
+    foreach ($fields as $field => [$before, $after]) {
+        if ($before !== $after) {
+            $changes[] = [
+                $field,
+                $before === null ? null : (string)$before,
+                $after === null ? null : (string)$after
+            ];
         }
     }
-
-    // Un renglón de auditoría por campo modificado.
-    $changes = [];
-    if ($entry !== $old['Fecha_Llegada']) {
-        $changes[] = ['Fecha_Llegada', $old['Fecha_Llegada'], $entry];
-    }
-    if ($exit !== $old['Fecha_Salida']) {
-        $changes[] = ['Fecha_Salida', $old['Fecha_Salida'], $exit];
-    }
-    if ($onTime !== $oldOnTime) {
-        $changes[] = ['Llegada_A_Tiempo', $oldOnTime === null ? null : (string)$oldOnTime, $onTime === null ? null : (string)$onTime];
+    if (count($changes) === 0) {
+        adjustmentError('No hay cambios que guardar. La puntualidad ya es correcta.', 'NO_CHANGES', 422, $pdo);
     }
 
     $stmt = $pdo->prepare("
         UPDATE Llegadas SET Fecha_Llegada = :entrada,
-            Fecha_Salida = :salida, Llegada_A_Tiempo = :puntualidad
+            Fecha_Salida = :salida, Id_Turno = :turno,
+            Llegada_A_Tiempo = :puntualidad,
+            Minutos_Tolerancia_Dados = :tolerancia
         WHERE Id_Llegada = :id AND Id_Empleado = :empleado
     ");
     $stmt->execute([
-        ':entrada' => $entry, ':salida' => $exit,
-        ':puntualidad' => $onTime, ':id' => $id, ':empleado' => $idEmployee
+        ':entrada' => $entry, ':salida' => $exit, ':turno' => $shiftId,
+        ':puntualidad' => $onTime, ':tolerancia' => $tolerance,
+        ':id' => $id, ':empleado' => $idEmployee
     ]);
 
     $stmtAudit = $pdo->prepare("

@@ -138,7 +138,7 @@ $pageTitle = 'Revisión';
                 <label for="adjustReason" class="rv-label">Motivo del ajuste (obligatorio)</label>
                 <textarea id="adjustReason" class="rv-input" rows="4" maxlength="2000" placeholder="Explica por qué se debe modificar el registro." required></textarea>
             </div>
-            <div class="rv-notice">El usuario responsable, los valores anteriores y nuevos, y el motivo se guardarán en auditoría.</div>
+            <div class="rv-notice">Solo se pueden ajustar registros de la semana actual. Se recalculará la puntualidad y se guardarán los cambios y su motivo en auditoría.</div>
             <p id="adjustMessage" class="rv-error" role="alert"></p>
             <div class="rv-adjust-actions">
                 <button type="button" id="cancelAdjustment" class="rv-button rv-secondary">Cancelar</button>
@@ -146,6 +146,15 @@ $pageTitle = 'Revisión';
             </div>
         </form>
     </dialog>
-    <script src="../assets/js/revision.js?v=1.1" defer></script>
+    <dialog id="auditModal" class="rv-adjust-modal rv-audit-modal" aria-labelledby="auditTitle">
+        <div class="rv-panel-header">
+            <h2 id="auditTitle">Historial de modificaciones</h2>
+            <button type="button" id="closeAudit" class="rv-button rv-secondary" aria-label="Cerrar historial">×</button>
+        </div>
+        <p id="auditEmployee" class="rv-muted"></p>
+        <p id="auditStatus" class="rv-muted" role="status"></p>
+        <div id="auditList" class="rv-audit-list"></div>
+    </dialog>
+    <script src="../assets/js/revision.js?v=1.2" defer></script>
 </body>
 </html>

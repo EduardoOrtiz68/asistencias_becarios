@@ -44,7 +44,7 @@
         td.appendChild(span);
     }
 
-    function action(row, fn) {
+    function action(row, fn, employeeId = null) {
         const td = row.insertCell();
         const b = document.createElement('button');
         b.type = 'button';
@@ -52,6 +52,14 @@
         b.innerHTML = '<i class="fi fi-rr-pencil"></i> Editar';
         b.addEventListener('click', fn);
         td.appendChild(b);
+        if (employeeId !== null) {
+            const review = document.createElement('a');
+            review.className = 'btn btn-ghost';
+            review.textContent = 'Revisar asistencias';
+            review.href = '/registros/modules/revision/views/index.php?id_empleado=' +
+                encodeURIComponent(String(employeeId));
+            td.appendChild(review);
+        }
     }
 
     function time(value) {
@@ -94,7 +102,7 @@
             cell(row, a.fecha_inicio);
             cell(row, a.fecha_fin || 'Sin fecha fin');
             badge(row, labels[state(a)], state(a));
-            action(row, () => openAssignment(a));
+            action(row, () => openAssignment(a), a.id_empleado);
         });
     }
 

@@ -176,7 +176,11 @@ try {
         SELECT CAST(L.Id_Llegada AS CHAR) AS id_llegada, L.Fecha_Llegada AS entrada,
                L.Fecha_Salida AS salida, L.Llegada_A_Tiempo AS a_tiempo,
                L.Minutos_Tolerancia_Dados AS tolerancia,
-               T.Nombre AS turno, P.Nombre AS punto
+               T.Nombre AS turno, P.Nombre AS punto,
+               EXISTS (
+                   SELECT 1 FROM Auditoria_Asistencias AA
+                   WHERE AA.Id_Llegada = L.Id_Llegada
+               ) AS ajustado
         FROM Llegadas L
         LEFT JOIN Turnos T ON T.Id_Turno = L.Id_Turno
         LEFT JOIN Puntos_Registro P ON P.Id_Punto = L.Id_Punto

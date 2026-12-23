@@ -4,7 +4,8 @@
     const API = {
         employees: '../apis/get_employees.php',
         review: '../apis/get_review.php',
-        update: '../apis/update_attendance.php'
+        update: '../apis/update_attendance.php',
+        audit: '../apis/get_attendance_audit.php'
     };
     const el = id => document.getElementById(id);
     const set = (id, value) => { el(id).textContent = value; };
@@ -23,6 +24,8 @@
     let controller = null;
     let editing = null;
     let savingAdjustment = false;
+    let auditController = null;
+    let auditRequest = 0;
 
     const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const initials = name => name.trim().split(/\s+/).slice(0, 2).map(s => s.charAt(0)).join('').toUpperCase();
@@ -98,6 +101,10 @@
             const data = await getJSON(API.employees);
             employees = data.empleados || [];
             renderEmployees();
+            const target = new URLSearchParams(window.location.search).get('id_empleado');
+            if (target && employees.some(e => String(e.id_empleado) === target)) {
+                selectEmployee(target);
+            }
         } catch (error) {
             el('employeeList').replaceChildren(create('p', 'rv-error', error.message));
         }
@@ -189,10 +196,31 @@
                 row.insertCell().textContent = text;
             }
             row.insertCell().append(badge(record.estado));
-            const edit = create('button', 'rv-button rv-secondary rv-edit-button', 'Editar');
+            const actions = create('div', 'rv-history-actions');
+            const entryDate = record.entrada.slice(0, 10);
+            const canEdit = entryDate >= data.periodos.semana.inicio &&
+                entryDate <= data.periodos.semana.fin;
+            const edit = create('button', 'rv-button rv-secondary rv-edit-button', canEdit ? 'Editar' : 'Bloqueado');
             edit.type = 'button';
-            edit.addEventListener('click', () => openAdjustment(record));
-            row.insertCell().append(edit);
+            edit.disabled = !canEdit;
+            if (canEdit) {
+                edit.addEventListener('click', () => openAdjustment(record));
+            } else {
+                edit.title = 'Esta asistencia pertenece a una semana cerrada.';
+            }
+            actions.append(edit);
+            if (Number(record.ajustado) === 1) {
+                const audit = create('button', 'rv-button rv-audit-button');
+                audit.type = 'button';
+                audit.title = 'Ver historial de modificaciones';
+                audit.setAttribute('aria-label', 'Ver historial de modificaciones de la asistencia ' + record.id_llegada);
+                const icon = create('span', 'rv-audit-icon', '↺');
+                icon.setAttribute('aria-hidden', 'true');
+                audit.append(icon, create('span', '', 'Ajustado'));
+                audit.addEventListener('click', () => openAudit(record, data.empleado.id_empleado));
+                actions.append(audit);
+            }
+            row.insertCell().append(actions);
         }
         set('pageText', 'Página ' + pages.pagina + ' de ' + pages.paginas);
         el('prevPage').disabled = pages.pagina <= 1;
@@ -243,6 +271,92 @@
         }
         loadReview({ desde: from, hasta: to, pagina: page });
     }
+
+    const auditLabels = {
+        Fecha_Llegada: 'Fecha y hora de entrada',
+        Fecha_Salida: 'Fecha y hora de salida',
+        Id_Turno: 'Turno asignado',
+        Minutos_Tolerancia_Dados: 'Tolerancia',
+        Llegada_A_Tiempo: 'Puntualidad'
+    };
+
+    function auditValue(field, value) {
+        if (value === null || value === undefined) {
+            if (field === 'Fecha_Salida') return 'Pendiente';
+            if (field === 'Llegada_A_Tiempo') return 'Sin evaluar';
+            if (field === 'Id_Turno') return 'Sin turno';
+            return 'Sin valor';
+        }
+        if (field === 'Llegada_A_Tiempo') return Number(value) === 1 ? 'A tiempo' : 'Retardo';
+        if (field === 'Minutos_Tolerancia_Dados') return value + ' min';
+        if (field === 'Id_Turno') return 'Turno #' + value;
+        if (field === 'Fecha_Llegada' || field === 'Fecha_Salida') {
+            return date(String(value)) + ' ' + String(value).slice(11);
+        }
+        return String(value);
+    }
+
+    function renderAudit(data) {
+        set('auditEmployee', data.empleado + ' · Registro #' + data.id_llegada);
+        const list = el('auditList');
+        list.replaceChildren();
+        if (!data.historial.length) {
+            set('auditStatus', 'No hay modificaciones registradas.');
+            return;
+        }
+        set('auditStatus', data.historial.length + ' cambios de campo registrados');
+        for (const item of data.historial) {
+            const card = create('article', 'rv-audit-entry');
+            const heading = create('div', 'rv-audit-heading');
+            heading.append(
+                create('strong', '', auditLabels[item.campo] || item.campo || 'Campo sin identificar'),
+                create('span', 'rv-muted', date(item.fecha) + ' ' + String(item.fecha || '').slice(11))
+            );
+            card.append(heading);
+            card.append(create('p', 'rv-audit-actor', 'Modificado por: ' + (item.responsable || 'No identificado')));
+            const grid = create('div', 'rv-audit-values');
+            for (const [label, value, kind] of [
+                ['Valor anterior', item.anterior, 'rv-audit-before'],
+                ['Valor nuevo', item.nuevo, 'rv-audit-after']
+            ]) {
+                const block = create('div', kind);
+                block.append(create('span', 'rv-muted', label), create('strong', '', auditValue(item.campo, value)));
+                grid.append(block);
+            }
+            card.append(grid, create('span', 'rv-audit-reason-label', 'Motivo del ajuste'),
+                create('p', 'rv-audit-reason', item.motivo || 'Sin motivo registrado'));
+            list.append(card);
+        }
+    }
+
+    async function openAudit(record, employeeId) {
+        if (el('auditModal').open) return;
+        const serial = ++auditRequest;
+        auditController?.abort();
+        auditController = new AbortController();
+        set('auditEmployee', 'Registro #' + record.id_llegada);
+        set('auditStatus', 'Cargando historial...');
+        el('auditStatus').classList.remove('rv-error');
+        el('auditList').replaceChildren();
+        el('auditModal').showModal();
+        try {
+            const data = await getJSON(API.audit, {
+                id_llegada: record.id_llegada,
+                id_empleado: employeeId
+            }, auditController.signal);
+            if (serial === auditRequest && el('auditModal').open) renderAudit(data);
+        } catch (error) {
+            if (serial !== auditRequest || error.name === 'AbortError') return;
+            set('auditStatus', error.message || 'No se pudo cargar el historial.');
+            el('auditStatus').classList.add('rv-error');
+        }
+    }
+
+    el('closeAudit').addEventListener('click', () => el('auditModal').close());
+    el('auditModal').addEventListener('close', () => {
+        auditRequest++;
+        auditController?.abort();
+    });
 
     function openAdjustment(record) {
         if (savingAdjustment || !current || el('reviewDetails').getAttribute('aria-busy') === 'true') return;

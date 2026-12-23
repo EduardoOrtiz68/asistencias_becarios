@@ -10,12 +10,6 @@ $user = requireAuth();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Horarios | Sistema de Asistencia</title>
     <link rel="stylesheet" href="../assets/css/styles.css">
-    <style>
-        main{
-            width: 100%;
-            padding: 24px;
-        }
-    </style>
 </head>
 <body class="app-shell">
     <?php require __DIR__ . '/../../../partials/navbar.php'; ?>
@@ -75,7 +69,7 @@ $user = requireAuth();
         </section>
     </main>
 
-    <dialog id="shiftModal" class="modal schedule-modal">
+    <dialog id="shiftModal" class="schedule-modal modal">
         <div class="modal-header">
             <h2 id="shiftTitle">Nuevo turno</h2>
             <button type="button" id="btnCloseShift" class="icon-button" aria-label="Cerrar">×</button>
@@ -143,7 +137,7 @@ $user = requireAuth();
         </form>
     </dialog>
 
-    <dialog id="assignmentModal" class="modal schedule-modal">
+    <dialog id="assignmentModal" class="schedule-modal modal">
         <div class="modal-header">
             <h2 id="assignmentTitle">Asignar horario</h2>
             <button type="button" id="btnCloseAssignment" class="icon-button" aria-label="Cerrar">×</button>

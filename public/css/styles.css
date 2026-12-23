@@ -6,7 +6,7 @@ main{
 dialog.modal {
     border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 0;
+    padding: 25px;
     width: min(820px, calc(100vw - 40px));
     max-width: 92vw;
     max-height: calc(100dvh - 40px);

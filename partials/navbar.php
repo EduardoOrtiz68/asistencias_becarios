@@ -4,7 +4,7 @@
 
 
 <!--estilos globales que se usaran en toda la web-->
-<link rel="stylesheet" href="../../../public/css/styles.css?v=1.3">
+<link rel="stylesheet" href="../../../public/css/styles.css?v=1.4">
 <link rel="stylesheet" href="../../../public/css/panel.css?v=1.2">
 <script src="../../../public/js/send_to_server.js?v=1.2"></script>
 <script src="../../../public/js/styles.js?v=1.2"></script>

@@ -3,52 +3,144 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config/auth.php';
 require_once __DIR__ . '/config/db.php';
-
-if (currentUser() !== null) {
-    header('Location: modules/admin/views/dashboard.php');
-    exit;
-}
+require_once __DIR__ . '/config/permissions.php';
 
 $error = '';
 $username = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = trim((string)($_POST['nombre_usuario'] ?? ''));
-    $password = (string)($_POST['password'] ?? '');
+// Verificar que el usuario tenga una sesión vigente.
+try {
+
+    if (aclCurrent() !== null) {
+
+        header('Location: modules/admin/views/dashboard.php');
+        exit;
+
+    }
+
+} catch (Throwable $ex) {
+
+    error_log('Error al verificar sesión: ' . $ex->getMessage());
+
+    $error = 'No se pudo verificar la sesión.';
+
+}
+
+
+// PROCESAR INICIO DE SESIÓN
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+
+    $username = is_string($_POST['nombre_usuario'] ?? null)
+        ? trim($_POST['nombre_usuario'])
+        : '';
+
+    $password = is_string($_POST['password'] ?? null)
+        ? $_POST['password']
+        : '';
+
     $csrf = $_POST['csrf_token'] ?? null;
 
-    if (!verifyCsrfToken($csrf)) {
+
+    // VALIDAR TOKEN CSRF
+
+    if (!is_string($csrf) || !verifyCsrfToken($csrf)) {
+
         $error = 'Token de seguridad inválido. Recarga la página e intenta de nuevo.';
+
     } elseif ($username === '' || $password === '') {
+
         $error = 'Ingresa tu usuario y contraseña.';
+
     } else {
+
         try {
+
             $pdo = getConnection();
-            $stmt = $pdo->prepare(
-                'SELECT user_id, nombre_usuario, password
-                 FROM users
-                 WHERE nombre_usuario = :usuario
-                 LIMIT 1'
-            );
-            $stmt->execute(['usuario' => $username]);
-            $user = $stmt->fetch();
 
-            if (!$user || !password_verify($password, (string)($user['password'] ?? ''))) {
+
+            // 1. BUSCAR USUARIO ACTIVO
+
+            $sql = "
+                SELECT
+                    user_id,
+                    nombre_usuario,
+                    password,
+                    id_rol,
+                    activo,
+                    es_superadmin,
+                    auth_version
+                FROM users
+                WHERE nombre_usuario = :usuario
+                AND activo = 1
+                LIMIT 1
+            ";
+
+            $stmt = $pdo->prepare($sql);
+
+            $stmt->execute([
+                ':usuario' => $username
+            ]);
+
+            $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+
+            // 2. VALIDAR CREDENCIALES
+
+            if (
+                !$user ||
+                !password_verify(
+                    $password,
+                    $user['password']
+                )
+            ) {
+
                 $error = 'Usuario o contraseña incorrectos.';
-            } else {
-                session_regenerate_id(true);
-                $_SESSION['user_id'] = (int)$user['user_id'];
-                $_SESSION['nombre_usuario'] = (string)$user['nombre_usuario'];
-                $_SESSION['id_empleado'] = null;
 
-                header('Location: modules/admin/views/dashboard.php');
-                exit;
+            } else {
+
+
+                // 3. INICIAR SESIÓN Y CARGAR PERMISOS
+
+                $sessionCreated = aclStartSession(
+                    $pdo,
+                    (int) $user['user_id'],
+                    (int) $user['auth_version']
+                );
+
+
+                // 4. VERIFICAR QUE SE CREÓ LA SESIÓN
+
+                if (!$sessionCreated) {
+
+                    $error = 'No se pudo iniciar sesión. Intenta nuevamente.';
+
+                } else {
+
+
+                    // 5. REDIRECCIONAR AL DASHBOARD
+
+                    header('Location: modules/admin/views/dashboard.php');
+
+                    exit;
+
+                }
+
             }
+
         } catch (Throwable $ex) {
-            error_log('Error en login.php: ' . $ex->getMessage());
+
+            error_log(
+                'Error en login.php: ' .
+                $ex->getMessage()
+            );
+
             $error = 'No se pudo procesar el inicio de sesión.';
+
         }
+
     }
+
 }
 ?>
 <!DOCTYPE html>

@@ -63,8 +63,12 @@
                 Revisión
             </a>
             <a href="../../../modules/reports/views/index.php" class="sidebar-link">
-                <i class="fi fi-rs-file-pdf"></i>
+                <i class="fi fi-rr-chart-pie-alt"></i>
                 Reportes
+            </a>
+            <a href="../../../modules/users/views/index.php" class="sidebar-link">
+                <i class="fi fi-rr-user"></i>
+                Usuarios
             </a>
         </nav>
 

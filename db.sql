@@ -370,3 +370,102 @@ CREATE TABLE IF NOT EXISTS archivos_empleados (
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4
 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Ejecutar UNA VEZ en control_asistencias. Respaldar la BD antes.
+-- Compatible con MySQL/MariaDB InnoDB. No elimina usuarios ni cambia sus contraseñas.
+CREATE TABLE roles (
+    id_rol INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(60) NOT NULL UNIQUE,
+    descripcion VARCHAR(255) NOT NULL DEFAULT '',
+    creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE permisos (
+    codigo VARCHAR(80) PRIMARY KEY,
+    grupo VARCHAR(70) NOT NULL,
+    nombre VARCHAR(120) NOT NULL,
+    reservado BOOLEAN NOT NULL DEFAULT FALSE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE roles_permisos (
+    id_rol INT UNSIGNED NOT NULL,
+    codigo VARCHAR(80) NOT NULL,
+    PRIMARY KEY(id_rol,codigo),
+    FOREIGN KEY(id_rol) REFERENCES roles(id_rol) ON DELETE CASCADE,
+    FOREIGN KEY(codigo) REFERENCES permisos(codigo) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE users
+    ADD COLUMN id_rol INT UNSIGNED NULL,
+    ADD COLUMN activo BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN es_superadmin BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN auth_version INT UNSIGNED NOT NULL DEFAULT 1,
+    ADD CONSTRAINT fk_users_rol FOREIGN KEY(id_rol) REFERENCES roles(id_rol) ON DELETE RESTRICT;
+
+CREATE TABLE usuarios_permisos (
+    user_id INT UNSIGNED NOT NULL,
+    codigo VARCHAR(80) NOT NULL,
+    permitido BOOLEAN NOT NULL,
+    PRIMARY KEY(user_id,codigo),
+    FOREIGN KEY(user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY(codigo) REFERENCES permisos(codigo) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE auditoria_usuarios (
+    id_auditoria BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    actor_id INT UNSIGNED NOT NULL,
+    actor_nombre VARCHAR(30) NOT NULL,
+    accion VARCHAR(50) NOT NULL,
+    objetivo VARCHAR(80) NOT NULL,
+    detalle TEXT NOT NULL,
+    creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_auditoria_fecha(creado_en)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO permisos(codigo,grupo,nombre,reservado) VALUES
+('dashboard.ver','Dashboard','Ver dashboard',0),
+('empleados.ver','Empleados','Ver empleados',0),
+('empleados.crear','Empleados','Crear empleados',0),
+('empleados.editar','Empleados','Editar datos generales',0),
+('empleados.estado','Empleados','Activar o dar de baja',0),
+('empleados.qr.ver','Empleados','Ver código QR',0),
+('empleados.qr.descargar','Empleados','Descargar código QR',0),
+('departamentos.ver','Empleados','Ver departamentos',0),
+('departamentos.gestionar','Empleados','Crear, editar y eliminar departamentos',0),
+('sucursales.ver','Empleados','Ver sucursales',0),
+('sucursales.gestionar','Empleados','Crear, editar y eliminar sucursales',0),
+('documentos.ver','Expedientes y firmas','Consultar archivos y documentación',0),
+('documentos.subir','Expedientes y firmas','Subir archivos',0),
+('documentos.eliminar','Expedientes y firmas','Eliminar archivos',0),
+('documentos.descargar','Expedientes y firmas','Descargar archivos',0),
+('documentos.estado','Expedientes y firmas','Modificar estado de entrega',0),
+('firmas.ver','Expedientes y firmas','Ver firma registrada',0),
+('firmas.editar','Expedientes y firmas','Registrar o modificar firma',0),
+('horarios.ver','Horarios','Ver horarios',0),
+('horarios.editar','Horarios','Crear y editar turnos',0),
+('horarios.asignar','Horarios','Asignar horarios a empleados',0),
+('asistencias.ver','Asistencias','Ver historial de asistencia',0),
+('asistencias.entrada.editar','Asistencias','Corregir entrada',0),
+('asistencias.salida.editar','Asistencias','Corregir salida',0),
+('asistencias.auditoria.ver','Asistencias','Ver auditoría de ajustes',0),
+('reportes.ver','Reportes','Consultar reportes',0),
+('reportes.descargar','Reportes','Exportar PDF',0),
+('reportes.firmas','Reportes','Incluir firmas en reportes',0),
+('usuarios.administrar','Administración','Administrar cuentas y permisos',1),
+('roles.administrar','Administración','Administrar roles',1);
+
+INSERT INTO roles(nombre,descripcion) VALUES
+('Recursos humanos','Gestiona empleados, expedientes, horarios y asistencias'),
+('Supervisor','Consulta personal y corrige entradas y salidas'),
+('Consulta','Solo consulta información general'),
+('Sin acceso','Sin permisos asignados');
+
+INSERT INTO roles_permisos(id_rol,codigo)
+SELECT r.id_rol,p.codigo FROM roles r CROSS JOIN permisos p
+WHERE (r.nombre='Recursos humanos' AND p.reservado=0)
+OR (r.nombre='Supervisor' AND p.codigo IN ('dashboard.ver','empleados.ver','departamentos.ver','sucursales.ver','horarios.ver','asistencias.ver','asistencias.entrada.editar','asistencias.salida.editar','asistencias.auditoria.ver','reportes.ver'))
+OR (r.nombre='Consulta' AND p.codigo IN ('dashboard.ver','empleados.ver','departamentos.ver','sucursales.ver','horarios.ver','asistencias.ver','reportes.ver'));
+
+-- Las cuentas existentes quedan sin permisos hasta asignarles rol.
+UPDATE users SET id_rol=(SELECT id_rol FROM roles WHERE nombre='Sin acceso') WHERE id_rol IS NULL;

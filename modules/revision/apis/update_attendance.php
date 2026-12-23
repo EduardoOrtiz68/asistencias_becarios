@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/weekly_hours.php';
 
 requireMethod('POST');
 
@@ -135,7 +136,7 @@ try {
     // Obtener el turno asignado para la fecha corregida, no el de hoy.
     $date = substr($entry, 0, 10);
     $stmt = $pdo->prepare("
-        SELECT T.Id_Turno, T.Hora_Entrada, T.Minutos_Tolerancia_Default
+        SELECT T.*
         FROM Asignacion_Turnos AT
         INNER JOIN Turnos T ON T.Id_Turno = AT.Id_Turno
         WHERE AT.Id_Empleado = :id
@@ -156,10 +157,13 @@ try {
     $onTime = null;
     if ($shift !== null) {
         $shiftId = (int)$shift['Id_Turno'];
-        $tolerance = (int)$shift['Minutos_Tolerancia_Default'];
-        $scheduled = new DateTimeImmutable($date . ' ' . $shift['Hora_Entrada'], $zone);
-        $limit = $scheduled->modify('+' . $tolerance . ' minutes');
-        $onTime = $entry <= $limit->format('Y-m-d H:i:s') ? 1 : 0;
+        $hours = hoursForDate($shift, new DateTimeImmutable($date, $zone));
+        if ($hours['entrada'] !== null) {
+            $tolerance = (int)$shift['Tolerancia_Min_Default'];
+            $scheduled = new DateTimeImmutable($date . ' ' . $hours['entrada'], $zone);
+            $limit = $scheduled->modify('+' . $tolerance . ' minutes');
+            $onTime = $entry <= $limit->format('Y-m-d H:i:s') ? 1 : 0;
+        }
     }
 
     // Permitir corregir una puntualidad obsoleta aunque las horas no cambien.

@@ -1,0 +1,27 @@
+main{
+    width: 100%;
+    padding: 24px;
+}
+
+dialog.modal {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 0;
+    width: min(820px, calc(100vw - 40px));
+    max-width: 92vw;
+    max-height: calc(100dvh - 40px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.22);
+}
+
+/* Solo aplica display: flex cuando el modal está abierto */
+dialog.modal:not([open]) {
+    display: none;
+}
+
+dialog.modal::backdrop {
+    background: rgba(23, 23, 23, 0.52);
+    backdrop-filter: blur(4px);
+}

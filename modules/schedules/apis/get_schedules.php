@@ -1,17 +1,24 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/weekly_hours.php';
 requireMethod('GET');
 
 try {
     $pdo = getConnection();
 
     $turnos = $pdo->query("
-        SELECT Id_Turno AS id_turno, Nombre AS nombre,
+        SELECT Turnos.*, Id_Turno AS id_turno, Nombre AS nombre,
                Hora_Entrada AS hora_entrada, Hora_Salida AS hora_salida,
-               Minutos_Tolerancia_Default AS tolerancia, Activo AS activo
+               Tolerancia_Min_Default AS tolerancia, Activo AS activo
         FROM Turnos ORDER BY Nombre ASC
     ")->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($turnos as &$turno) {
+        $turno['dias'] = weeklyHours($turno);
+        $turno = array_intersect_key($turno, array_flip(['id_turno', 'nombre', 'hora_entrada', 'hora_salida', 'tolerancia', 'activo', 'dias']));
+    }
+    unset($turno);
 
     $empleados = $pdo->query("
         SELECT Id_Empleado AS id_empleado, Clave AS clave,
@@ -38,18 +45,6 @@ try {
         'hoy' => (new DateTimeImmutable('now'))->format('Y-m-d')
     ], 200);
 } catch (Throwable $error) {
-
     error_log($error->getMessage());
-
-    http_response_code(500);
-
-    echo json_encode([
-        'status' => 'error',
-        'message' => $error->getMessage(),
-        'error' => 'GET_SCHEDULES_ERROR',
-        'line' => $error->getLine(),
-        'data' => []
-    ], JSON_UNESCAPED_UNICODE);
-
-    exit;
+    scheduleError('No se pudieron cargar los horarios.', 'GET_SCHEDULES_ERROR', 500);
 }

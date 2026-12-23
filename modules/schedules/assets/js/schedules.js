@@ -66,15 +66,30 @@
         return value.endsWith(':00') ? value.slice(0, 5) : value;
     }
 
+    const days = [['lun','Lun'], ['mar','Mar'], ['mie','Mié'], ['jue','Jue'], ['vie','Vie'], ['sab','Sáb'], ['dom','Dom']];
+    function weeklySummary(shift) {
+        if (!shift || !shift.dias) return 'Sin horario';
+        return days.map(([key, label]) => {
+            const d = shift.dias[key];
+            return label + ': ' + (d.entrada === null ? 'Descanso' : time(d.entrada) + ' – ' + time(d.salida) +
+                (d.salida < d.entrada ? ' (+1 día)' : ''));
+        }).join('\n');
+    }
+    function syncDay(key) {
+        const enabled = el(key + 'Enabled').checked;
+        for (const suffix of ['Start', 'End']) {
+            el(key + suffix).disabled = !enabled;
+            el(key + suffix).required = enabled;
+        }
+    }
     function renderShifts() {
         const table = el('shiftsTable');
         table.replaceChildren();
-        if (!model.turnos.length) return empty(table, 6, 'No hay turnos registrados.');
+        if (!model.turnos.length) return empty(table, 5, 'No hay turnos registrados.');
         model.turnos.forEach(s => {
             const row = table.insertRow();
             cell(row, s.nombre);
-            cell(row, time(s.hora_entrada));
-            cell(row, time(s.hora_salida) + (s.hora_salida < s.hora_entrada ? ' (+1 día)' : ''));
+            cell(row, weeklySummary(s)).className = 'weekly-summary';
             cell(row, s.tolerancia + ' min');
             const active = Number(s.activo) === 1;
             badge(row, active ? 'Activo' : 'Inactivo', active ? 'current' : 'ended');
@@ -97,8 +112,7 @@
             const row = table.insertRow();
             cell(row, a.empleado + ' · ' + a.clave);
             cell(row, a.turno);
-            cell(row, time(a.hora_entrada) + ' – ' + time(a.hora_salida) +
-                (a.hora_salida < a.hora_entrada ? ' (+1 día)' : ''));
+            cell(row, weeklySummary(model.turnos.find(s => String(s.id_turno) === String(a.id_turno)))).className = 'weekly-summary';
             cell(row, a.fecha_inicio);
             cell(row, a.fecha_fin || 'Sin fecha fin');
             badge(row, labels[state(a)], state(a));
@@ -139,9 +153,14 @@
         el('shiftId').value = s ? s.id_turno : '';
         el('shiftTitle').textContent = s ? 'Editar turno' : 'Nuevo turno';
         el('shiftName').value = s ? s.nombre : '';
-        el('shiftStart').value = s ? s.hora_entrada : '08:00';
-        el('shiftEnd').value = s ? s.hora_salida : '17:00';
-        el('shiftTolerance').value = s ? s.tolerancia : 10;
+        days.forEach(([key], index) => {
+            const d = s ? s.dias[key] : null;
+            el(key + 'Enabled').checked = s ? d.entrada !== null : index < 5;
+            el(key + 'Start').value = d?.entrada || '08:00';
+            el(key + 'End').value = d?.salida || '17:00';
+            syncDay(key);
+        });
+        el('shiftTolerance').value = s ? s.tolerancia : 15;
         el('shiftActive').value = s ? s.activo : '1';
         message('shiftMessage', '');
         shiftModal.showModal();
@@ -159,7 +178,7 @@
             .forEach(e => employee.add(new Option(e.nombre + ' · ' + e.clave, e.id_empleado)));
         model.turnos.filter(s => Number(s.activo) === 1 ||
             (a && String(s.id_turno) === String(a.id_turno)))
-            .forEach(s => shift.add(new Option(s.nombre + ' (' + time(s.hora_entrada) + ' – ' + time(s.hora_salida) + ')', s.id_turno)));
+            .forEach(s => shift.add(new Option(s.nombre, s.id_turno)));
         el('assignmentTitle').textContent = a ? 'Editar horario asignado' : 'Asignar horario';
         el('assignmentId').value = a ? a.id_asignacion : '';
         employee.value = a ? a.id_empleado : '';
@@ -180,7 +199,18 @@
         button.disabled = true;
         message(config.message, '');
         try {
-            const response = await sendFormToServer(config.form, config.endpoint, 'POST');
+            let response;
+            if (config.form === 'shiftForm') {
+                const data = Object.fromEntries(new FormData(el('shiftForm')));
+                for (const [key] of days) {
+                    data[key + '_activo'] = el(key + 'Enabled').checked ? 1 : 0;
+                    data[key + '_entrada'] = el(key + 'Start').value;
+                    data[key + '_salida'] = el(key + 'End').value;
+                }
+                response = await sendDataToServer(config.endpoint, data, 'POST');
+            } else {
+                response = await sendFormToServer(config.form, config.endpoint, 'POST');
+            }
             if (response.status !== 'success') {
                 message(config.message, response.message || 'No se pudo guardar.');
                 return;
@@ -196,6 +226,7 @@
         }
     }
 
+    days.forEach(([key]) => el(key + 'Enabled').addEventListener('change', () => syncDay(key)));
     el('btnNewShift').addEventListener('click', () => openShift());
     el('btnNewAssignment').addEventListener('click', () => openAssignment());
     el('btnCloseShift').addEventListener('click', () => { if (!busy) shiftModal.close(); });

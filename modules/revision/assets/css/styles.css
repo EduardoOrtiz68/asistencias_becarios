@@ -122,3 +122,5 @@
 .rv-audit-reason-label { font-weight: 600; font-size: 12px; }
 .rv-audit-reason { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 @media (max-width: 450px) { .rv-audit-values { grid-template-columns: 1fr; } }
+
+.rv-descanso { background: #eee; color: #555; }

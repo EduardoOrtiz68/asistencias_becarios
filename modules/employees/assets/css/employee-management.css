@@ -1,0 +1,25 @@
+.employee-list-filters, .employee-row-actions {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.employee-status-filter {
+    background: #fff; color: #333; border: 1px solid #d5d5d5;
+    border-radius: 7px; padding: 9px 12px; font: inherit; font-size: 13px;
+}
+.employee-row-actions .btn { white-space: nowrap; font-size: 12px; }
+.btn.employee-deactivate { background: #fff0f2; color: #b50925; border: 1px solid #f3c7ce; }
+.btn.employee-deactivate:hover { background: #ffe2e6; }
+.btn.employee-activate { background: #e4f6eb; color: #087443; border: 1px solid #c1e6cf; }
+.btn.employee-activate:hover { background: #d5f0df; }
+.employee-help { margin: 8px 0 12px; font-size: 12px; color: #666; line-height: 1.5; }
+.employee-help a { color: #b50925; text-decoration: underline; }
+#employeeModal [hidden] { display: none !important; }
+@media (max-width: 640px) {
+    .employee-list-filters { width: 100%; }
+    .employee-list-filters .search-container { flex: 1 1 180px; }
+}
+
+#employeeModal { max-height: 90vh; overflow-y: auto; }
+.employee-expediente { border: 1px solid #ddd; border-radius: 8px; padding: 14px; margin: 12px 0; }
+.employee-expediente legend { font-weight: 600; color: #333; }
+.employee-expediente textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #d5d5d5; border-radius: 7px; font: inherit; resize: vertical; }
+.branch-modal { width: min(640px, 90vw); max-width: 640px; max-height: 85vh; overflow-y: auto; }

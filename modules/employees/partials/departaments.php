@@ -22,7 +22,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding: 16px 0;
+    padding: 16px 32px;
 }
 
 .areas-modal .table-container {

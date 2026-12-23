@@ -1,50 +1,37 @@
 <?php
-
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
-
 requireMethod('GET');
 
 try {
     $pdo = getConnection();
-
-    $sql = "
-        SELECT
-            e.Id_Empleado AS id_empleado,
-            e.Clave AS clave,
-            e.Nombre_Empleado AS nombre,
-            e.Email AS email,
-            e.Activo AS activo,
-            e.Id_Area AS id_area,
-            a.Nombre AS area,
-            e.Creado_En AS creado_en
-        FROM Empleados e
-        INNER JOIN Areas a
-            ON e.Id_Area = a.Id_Area
-        ORDER BY e.Nombre_Empleado ASC
-    ";
-
-    $stmt = $pdo->query($sql);
-
-    answerBackend(
-        'success',
-        'Empleados obtenidos correctamente',
-        '',
-        [
-            'employees' => $stmt->fetchAll()
-        ]
-    );
-
+    $stmt = $pdo->query("
+        SELECT E.Id_Empleado AS id_empleado,
+               E.Clave AS clave,
+               E.Nombre_Empleado AS nombre,
+               E.Id_Area AS id_area,
+               A.Nombre AS area,
+               E.Email AS email,
+               E.Id_Sucursal AS id_sucursal,
+               S.Nombre AS sucursal,
+               E.Horas_Requeridas AS horas_requeridas,
+               E.Expediente_Entregado AS expediente_entregado,
+               E.Seguro_Medico_Entregado AS seguro_medico_entregado,
+               E.Carta_Escolar_Entregada AS carta_escolar_entregada,
+               E.Institucion AS institucion,
+               E.Escolaridad AS escolaridad,
+               E.Observaciones AS observaciones,
+               E.Activo AS activo
+        FROM Empleados E
+        INNER JOIN Areas A ON A.Id_Area = E.Id_Area
+        LEFT JOIN Sucursales S ON S.Id_Sucursal = E.Id_Sucursal
+        ORDER BY E.Activo DESC, E.Nombre_Empleado ASC, E.Id_Empleado ASC
+    ");
+    answerBackend('success', 'Empleados obtenidos correctamente.', '', [
+        'employees' => $stmt->fetchAll(PDO::FETCH_ASSOC)
+    ], 200);
 } catch (Throwable $error) {
-
-    error_log($error->getMessage());
-
-    answerBackend(
-        'error',
-        'No se pudieron obtener los empleados',
-        'GET_EMPLOYEES_ERROR',
-        [],
-        500
-    );
+    error_log('[employees/get_employees] ' . $error->getMessage());
+    answerBackend('error', 'No se pudieron obtener los empleados.', 'GET_EMPLOYEES_ERROR', [], 500);
 }

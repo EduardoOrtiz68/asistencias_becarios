@@ -4,9 +4,13 @@
 
 
 <!--estilos globales que se usaran en toda la web-->
+<link rel="stylesheet" href="../../../public/css/styles.css?v=1.3">
 <link rel="stylesheet" href="../../../public/css/panel.css?v=1.2">
 <script src="../../../public/js/send_to_server.js?v=1.2"></script>
 <script src="../../../public/js/styles.js?v=1.2"></script>
+
+<link rel="stylesheet" href="../../../public/css/notification.css?v=1.2">
+<script src="../../../public/js/notification.js?v=1.2"></script>
 
 
 <header class="topbar">
@@ -31,10 +35,17 @@
     </nav>
 </header>
 
+<div id="loading" class="loading-overlay" style="display: none;">
+    <div class="loading-content">
+        <div class="spinner"></div>
+        <span>Cargando información...</span>
+    </div>
+</div>
+
 <div class="app-layout">
     <aside class="sidebar" id="sidebar">
         <nav class="sidebar-nav">
-            <a href="../../../modules/employees/views/employees.php" class="sidebar-link" title="Empleados">
+            <a href="../../../modules/employees/views/index.php" class="sidebar-link" title="Empleados">
                 <i class="fi fi-rr-users"></i>
                 <span class="link-text">Empleados</span>
             </a>

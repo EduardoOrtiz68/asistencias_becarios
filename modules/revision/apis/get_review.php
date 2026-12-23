@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/review_logic.php';
+require_once __DIR__ . '/weekly_hours.php';
 requireMethod('GET');
 
 $id = reviewInt($_GET['id_empleado'] ?? null, 'id_empleado');
@@ -56,9 +57,9 @@ try {
 
     // Turnos vigentes. Si hay más de uno, se devuelve un aviso de solapamiento.
     $stmt = $pdo->prepare("
-        SELECT T.Id_Turno AS id_turno, T.Nombre AS nombre,
+        SELECT T.*, T.Id_Turno AS id_turno, T.Nombre AS nombre,
                T.Hora_Entrada AS hora_entrada, T.Hora_Salida AS hora_salida,
-               T.Minutos_Tolerancia_Default AS tolerancia,
+               T.Tolerancia_Min_Default AS tolerancia,
                AT.Fecha_Inicio AS fecha_inicio, AT.Fecha_Fin AS fecha_fin
         FROM Asignacion_Turnos AT
         INNER JOIN Turnos T ON T.Id_Turno = AT.Id_Turno
@@ -70,6 +71,15 @@ try {
     ");
     $stmt->execute([':id' => $id, ':inicio' => $today->format('Y-m-d'), ':fin' => $today->format('Y-m-d')]);
     $shifts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($shifts as &$shift) {
+        $hours = hoursForDate($shift, $today);
+        $shift['hora_entrada'] = $hours['entrada'];
+        $shift['hora_salida'] = $hours['salida'];
+        $shift['descanso'] = $hours['entrada'] === null;
+        $shift = array_intersect_key($shift, array_flip(['id_turno','nombre','hora_entrada','hora_salida','tolerancia','fecha_inicio','fecha_fin','descanso']));
+    }
+    unset($shift);
 
     // Registros cerrados que cruzan cualquier período actual.
     $earliest = $weekStart < $monthStart ? $weekStart : $monthStart;
@@ -132,12 +142,31 @@ try {
         }
     }
 
+    // Consultar asignaciones que cruzan la semana para distinguir descansos.
+    $stmt = $pdo->prepare("
+        SELECT T.*, A.Fecha_Inicio AS fecha_inicio, A.Fecha_Fin AS fecha_fin
+        FROM Asignacion_Turnos A INNER JOIN Turnos T ON T.Id_Turno = A.Id_Turno
+        WHERE A.Id_Empleado = :id AND A.Fecha_Inicio < :fin
+        AND (A.Fecha_Fin IS NULL OR A.Fecha_Fin >= :inicio)
+    ");
+    $stmt->execute([':id' => $id, ':inicio' => $weekStart->format('Y-m-d'), ':fin' => $weekEnd->format('Y-m-d')]);
+    $weekShifts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
     $week = [];
     $counts = ['dias_registrados' => 0, 'a_tiempo' => 0, 'retardo' => 0, 'sin_evaluar' => 0, 'sin_registro' => 0];
     for ($day = $weekStart; $day < $weekEnd; $day = $day->modify('+1 day')) {
         $key = $day->format('Y-m-d');
         $info = $daysByDate[$key] ?? null;
         $state = $info !== null ? $info['estado'] : ($day > $today ? 'proximo' : 'sin_registro');
+        if ($info === null) {
+            $matches = array_values(array_filter($weekShifts, static function ($shift) use ($key) {
+                return $shift['fecha_inicio'] <= $key &&
+                    ($shift['fecha_fin'] === null || $shift['fecha_fin'] >= $key);
+            }));
+            if (count($matches) === 1 && hoursForDate($matches[0], $day)['entrada'] === null) {
+                $state = 'descanso';
+            }
+        }
         if ($info !== null) {
             $counts['dias_registrados']++;
             $counts[$state]++;

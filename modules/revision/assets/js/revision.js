@@ -14,7 +14,8 @@
         retardo: 'Retardo',
         sin_evaluar: 'Sin evaluar',
         sin_registro: 'Sin registro',
-        proximo: 'Próximo'
+        proximo: 'Próximo',
+        descanso: 'Descanso'
     };
     const weekday = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
     let employees = [];
@@ -130,9 +131,9 @@
         status.textContent = active ? 'Activo' : 'Inactivo';
         const shift = data.turno;
         set('profileShift', shift ? 'Turno vigente: ' + shift.nombre + ' · ' +
-            hour(shift.hora_entrada) + ' – ' + hour(shift.hora_salida) +
+            (shift.descanso ? 'Descanso hoy' : hour(shift.hora_entrada) + ' – ' + hour(shift.hora_salida) +
             (shift.hora_salida < shift.hora_entrada ? ' (+1 día)' : '') +
-            ' · ' + shift.tolerancia + ' min de tolerancia' : 'Sin turno vigente');
+            ' · ' + shift.tolerancia + ' min de tolerancia') : 'Sin turno vigente');
         el('shiftWarning').hidden = !data.turnos_solapados;
     }
 

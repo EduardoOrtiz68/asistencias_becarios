@@ -2,7 +2,6 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../../../config/auth.php';
 $user = requireAuth();
-$pageTitle = 'Horarios';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -10,8 +9,13 @@ $pageTitle = 'Horarios';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Horarios | Sistema de Asistencia</title>
-    <link rel="stylesheet" href="../../employees/assets/css/styles.css">
     <link rel="stylesheet" href="../assets/css/styles.css">
+    <style>
+        main{
+            width: 100%;
+            padding: 24px;
+        }
+    </style>
 </head>
 <body class="app-shell">
     <?php require __DIR__ . '/../../../partials/navbar.php'; ?>
@@ -43,7 +47,7 @@ $pageTitle = 'Horarios';
             <div class="card-header"><h2>Turnos disponibles</h2></div>
             <div class="table-container">
                 <table class="data-table">
-                    <thead><tr><th>Turno</th><th>Entrada</th><th>Salida</th><th>Tolerancia</th><th>Estado</th><th>Acciones</th></tr></thead>
+                    <thead><tr><th>Turno</th><th>Jornada semanal</th><th>Tolerancia</th><th>Estado</th><th>Acciones</th></tr></thead>
                     <tbody id="shiftsTable"></tbody>
                 </table>
             </div>
@@ -81,21 +85,51 @@ $pageTitle = 'Horarios';
             <input type="hidden" name="id_turno" id="shiftId">
             <div class="form-group">
                 <label for="shiftName">Nombre del turno</label>
-                <input id="shiftName" name="nombre" maxlength="60" placeholder="Ej. Matutino" required>
+                <input id="shiftName" name="nombre" maxlength="100" placeholder="Ej. Matutino" required>
             </div>
-            <div class="schedule-form-grid">
-                <div class="form-group">
-                    <label for="shiftStart">Hora de entrada</label>
-                    <input type="time" id="shiftStart" name="hora_entrada" step="1" required>
+            <fieldset class="weekly-config">
+                <legend>Días de trabajo</legend>
+                <div class="weekly-row weekly-heading"><span>Día</span><span>Entrada</span><span>Salida</span></div>
+                <div class="weekly-row">
+                    <label class="day-toggle"><input type="checkbox" id="lunEnabled"> Lunes</label>
+                    <input type="time" id="lunStart" step="1" aria-label="Entrada Lunes">
+                    <input type="time" id="lunEnd" step="1" aria-label="Salida Lunes">
                 </div>
-                <div class="form-group">
-                    <label for="shiftEnd">Hora de salida</label>
-                    <input type="time" id="shiftEnd" name="hora_salida" step="1" required>
+                <div class="weekly-row">
+                    <label class="day-toggle"><input type="checkbox" id="marEnabled"> Martes</label>
+                    <input type="time" id="marStart" step="1" aria-label="Entrada Martes">
+                    <input type="time" id="marEnd" step="1" aria-label="Salida Martes">
                 </div>
-            </div>
+                <div class="weekly-row">
+                    <label class="day-toggle"><input type="checkbox" id="mieEnabled"> Miércoles</label>
+                    <input type="time" id="mieStart" step="1" aria-label="Entrada Miércoles">
+                    <input type="time" id="mieEnd" step="1" aria-label="Salida Miércoles">
+                </div>
+                <div class="weekly-row">
+                    <label class="day-toggle"><input type="checkbox" id="jueEnabled"> Jueves</label>
+                    <input type="time" id="jueStart" step="1" aria-label="Entrada Jueves">
+                    <input type="time" id="jueEnd" step="1" aria-label="Salida Jueves">
+                </div>
+                <div class="weekly-row">
+                    <label class="day-toggle"><input type="checkbox" id="vieEnabled"> Viernes</label>
+                    <input type="time" id="vieStart" step="1" aria-label="Entrada Viernes">
+                    <input type="time" id="vieEnd" step="1" aria-label="Salida Viernes">
+                </div>
+                <div class="weekly-row">
+                    <label class="day-toggle"><input type="checkbox" id="sabEnabled"> Sábado</label>
+                    <input type="time" id="sabStart" step="1" aria-label="Entrada Sábado">
+                    <input type="time" id="sabEnd" step="1" aria-label="Salida Sábado">
+                </div>
+                <div class="weekly-row">
+                    <label class="day-toggle"><input type="checkbox" id="domEnabled"> Domingo</label>
+                    <input type="time" id="domStart" step="1" aria-label="Entrada Domingo">
+                    <input type="time" id="domEnd" step="1" aria-label="Salida Domingo">
+                </div>
+                <p class="schedule-help">Los días desmarcados son de descanso. Salida anterior a entrada significa turno nocturno (+1 día).</p>
+            </fieldset>
             <div class="form-group">
                 <label for="shiftTolerance">Tolerancia (minutos)</label>
-                <input type="number" id="shiftTolerance" name="tolerancia" min="0" max="255" value="10" required>
+                <input type="number" id="shiftTolerance" name="tolerancia" min="0" max="255" value="15" required>
             </div>
             <div class="form-group">
                 <label for="shiftActive">Estado</label>
@@ -142,6 +176,6 @@ $pageTitle = 'Horarios';
         </form>
     </dialog>
 
-    <script src="../assets/js/schedules.js?v=1.0" defer></script>
+    <script src="../assets/js/schedules.js?v=2.0" defer></script>
 </body>
 </html>

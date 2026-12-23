@@ -155,6 +155,6 @@ $pageTitle = 'Revisión';
         <p id="auditStatus" class="rv-muted" role="status"></p>
         <div id="auditList" class="rv-audit-list"></div>
     </dialog>
-    <script src="../assets/js/revision.js?v=1.2" defer></script>
+    <script src="../assets/js/revision.js?v=2.0" defer></script>
 </body>
 </html>

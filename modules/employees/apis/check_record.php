@@ -32,7 +32,6 @@ function attendanceError(
 
 
 // 1. VALIDAR METODO HTTP
-
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 
     attendanceError(
@@ -44,41 +43,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 
 
 // 2. OBTENER DATOS
-
 $input = json_decode(
     file_get_contents('php://input'),
     true
 );
 
 if (!is_array($input)) {
-
     attendanceError(
         'Datos inválidos.',
         'INVALID_JSON'
     );
-
 }
 
 $source = $input['source'] ?? '';
-
 if (!in_array($source, ['qr', 'credentials'], true)) {
-
     attendanceError(
         'Método de registro inválido.',
         'INVALID_SOURCE'
     );
-
 }
 
 
 // 3. VALIDAR DATOS
-
 if ($source === 'qr') {
-
     $codigo = $input['codigo'] ?? '';
-
     if (!is_string($codigo)) {
-
         attendanceError(
             'Código QR inválido.',
             'INVALID_QR'
@@ -235,6 +224,207 @@ try {
     $fechaActual = $ahora->format('Y-m-d');
 
     $fechaLlegada = $ahora->format('Y-m-d H:i:s');
+
+
+    // 8.1 VERIFICAR SI YA EXISTE UNA ASISTENCIA HOY
+    $inicioDia = $ahora
+        ->setTime(0, 0, 0)
+        ->format('Y-m-d H:i:s');
+
+    $finDia = $ahora
+        ->setTime(0, 0, 0)
+        ->modify('+1 day')
+        ->format('Y-m-d H:i:s');
+
+
+    $stmt = $pdo->prepare("
+        SELECT
+            Id_Llegada,
+            Id_Turno,
+            Fecha_Llegada,
+            Fecha_Salida,
+            Llegada_A_Tiempo,
+            Minutos_Tolerancia_Dados
+        FROM Llegadas
+        WHERE Id_Empleado = :id_empleado
+        AND Fecha_Llegada >= :inicio_dia
+        AND Fecha_Llegada < :fin_dia
+        ORDER BY Fecha_Llegada DESC, Id_Llegada DESC
+        LIMIT 2
+        FOR UPDATE
+    ");
+
+    $stmt->execute([
+        ':id_empleado' => $idEmpleado,
+        ':inicio_dia' => $inicioDia,
+        ':fin_dia' => $finDia
+    ]);
+
+    $registrosHoy = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+
+    // VERIFICAR REGISTROS INCONSISTENTES
+
+    if (count($registrosHoy) > 1) {
+
+        attendanceError(
+            'Existen varias entradas registradas hoy. Solicita una revisión al administrador.',
+            'MULTIPLE_ATTENDANCES',
+            $pdo
+        );
+
+    }
+
+
+    // OBTENER ASISTENCIA DEL DIA
+
+    $asistencia = $registrosHoy[0] ?? null;
+
+
+    // SI EXISTE UNA ASISTENCIA, REGISTRAR SALIDA
+
+    if ($asistencia !== null) {
+
+
+        // VERIFICAR SI YA REGISTRO SU SALIDA
+
+        if ($asistencia['Fecha_Salida'] !== null) {
+
+            attendanceError(
+                'Ya registraste tu entrada y salida del día de hoy.',
+                'ATTENDANCE_COMPLETED',
+                $pdo
+            );
+
+        }
+
+
+        // OBTENER FECHA DE ENTRADA ORIGINAL
+
+        $entrada = new DateTimeImmutable(
+            $asistencia['Fecha_Llegada'],
+            $ahora->getTimezone()
+        );
+
+        if ($entrada > $ahora) {
+
+            attendanceError(
+                'La fecha de entrada registrada no es válida.',
+                'INVALID_ATTENDANCE_DATE',
+                $pdo
+            );
+
+        }
+
+
+        // OBTENER FECHA DE SALIDA
+
+        $fechaSalida = $ahora->format('Y-m-d H:i:s');
+
+
+        // CALCULAR TIEMPO TRABAJADO
+
+        $segundosTrabajados =
+            $ahora->getTimestamp() -
+            $entrada->getTimestamp();
+
+        $minutosTrabajados = intdiv(
+            $segundosTrabajados,
+            60
+        );
+
+        $horas = intdiv($minutosTrabajados, 60);
+
+        $minutos = $minutosTrabajados % 60;
+
+
+        // ACTUALIZAR REGISTRO DE ASISTENCIA
+
+        $stmt = $pdo->prepare("
+            UPDATE Llegadas
+            SET Fecha_Salida = :fecha_salida
+            WHERE Id_Llegada = :id_llegada
+            AND Id_Empleado = :id_empleado
+            AND Fecha_Salida IS NULL
+        ");
+
+        $stmt->execute([
+            ':fecha_salida' => $fechaSalida,
+            ':id_llegada' => $asistencia['Id_Llegada'],
+            ':id_empleado' => $idEmpleado
+        ]);
+
+
+        // VERIFICAR QUE SE ACTUALIZO EL REGISTRO
+
+        if ($stmt->rowCount() !== 1) {
+
+            attendanceError(
+                'No se pudo registrar la salida.',
+                'UPDATE_ATTENDANCE_ERROR',
+                $pdo
+            );
+
+        }
+
+
+        // CONFIRMAR TRANSACCION
+
+        $pdo->commit();
+
+
+        // RESPONDER AL FRONTEND
+
+        answerBackend(
+            'success',
+            'Hasta luego, ' .
+            $employee['Nombre_Empleado'] .
+            '. Tu salida fue registrada correctamente. ' .
+            "Tiempo registrado: $horas horas y $minutos minutos.",
+            '',
+            [
+                'tipo_registro' => 'salida',
+
+                'id_llegada' => (int)
+                    $asistencia['Id_Llegada'],
+
+                'id_empleado' => $idEmpleado,
+
+                'clave' => $employee['Clave'],
+
+                'nombre' => $employee['Nombre_Empleado'],
+
+                'id_turno' => $asistencia['Id_Turno'] === null
+                    ? null
+                    : (int)$asistencia['Id_Turno'],
+
+                'fecha_llegada' => $asistencia['Fecha_Llegada'],
+
+                'fecha_salida' => $fechaSalida,
+
+                'llegada_a_tiempo' =>
+                    $asistencia['Llegada_A_Tiempo'] === null
+                        ? null
+                        : (int)$asistencia['Llegada_A_Tiempo'],
+
+                'segundos_trabajados' => $segundosTrabajados,
+
+                'minutos_trabajados' => $minutosTrabajados,
+
+                'horas_trabajadas' => $horas,
+
+                'minutos_restantes' => $minutos,
+
+                'metodo' => $source
+            ]
+        );
+
+        exit;
+
+    }
+
+    // SI NO EXISTE UNA ASISTENCIA HOY,
+    // CONTINUAR CON EL REGISTRO NORMAL DE ENTRADA.
 
 
     // 8. EVITAR REGISTROS DUPLICADOS

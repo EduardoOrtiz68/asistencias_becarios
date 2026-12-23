@@ -152,6 +152,6 @@ $pageTitle = 'Dashboard';
         </form>
     </dialog>
 
-    <script src="../assets/js/dashboard.js?v=1.2" defer></script>
+    <script src="../assets/js/dashboard.js?v=1.4" defer></script>
 </body>
 </html>

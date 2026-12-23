@@ -30,7 +30,7 @@
     </div>
 
     <nav>
-        <a href="dashboard.php" class="active">
+        <a href="../../../modules/dashboard/views/index.php" class="active">
             Mi asistencia
         </a>
     </nav>

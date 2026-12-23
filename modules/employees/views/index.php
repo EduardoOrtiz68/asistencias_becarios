@@ -161,7 +161,9 @@ $pageTitle = 'Empleados';
             <h2>Sucursales</h2>
             <button type="button" id="btnCloseBranches" class="icon-button" aria-label="Cerrar">×</button>
         </div>
-        <button type="button" id="btnNewBranch" class="btn btn-primary">Nueva sucursal</button>
+        <div class="areas-toolbar">
+            <button type="button" id="btnNewBranch" class="btn btn-primary">Nueva sucursal</button>
+        </div>
         <p id="branchesMessage" role="status"></p>
         <div class="table-container">
             <table class="data-table"><thead><tr><th>Nombre</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="branchesTable"></tbody></table>

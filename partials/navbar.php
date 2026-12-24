@@ -48,7 +48,7 @@
             </a>
             <a href="../../../modules/employees/views/index.php" class="sidebar-link" title="Empleados">
                 <i class="fi fi-rr-users"></i>
-                <span class="link-text">Empleados</span>
+                <span class="link-text">Practicantes</span>
             </a>
             <a href="../../../modules/schedules/views/index.php" class="sidebar-link" title="Empleados">
                 <i class="fi fi-rr-clock"></i>

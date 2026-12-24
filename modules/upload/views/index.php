@@ -10,12 +10,14 @@ $pageTitle='Importar practicantes';
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Importar practicantes</title>
-<link rel="stylesheet" href="../assets/css/styles.css?v=1">
+<link rel="stylesheet" href="../assets/css/styles.css?v=1.1">
+<link rel="stylesheet" href="../assets/css/batch.css?v=1">
 </head>
 <body class="app-shell">
 <?php require __DIR__.'/../../../partials/navbar.php'; ?>
 <main class="main-content up-main">
     <header class="up-header"><div><h1>Importar practicantes</h1><p>Importa empleados desde el formato Control de Practicantes.</p></div></header>
+    <?php $uploadTab='empleados'; require __DIR__.'/../partials/import_tabs.php'; ?>
     <section class="up-card">
         <h2>Archivo Excel</h2>
         <form id="upForm">
@@ -26,7 +28,14 @@ $pageTitle='Importar practicantes';
                 <span id="upFileName">.xlsx · Máximo 5 MB y 1000 practicantes</span>
                 <input type="file" name="excel" id="upFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
             </label>
-            <div class="up-actions"><button class="up-btn primary" id="upAnalyze" type="submit">Analizar Excel</button></div>
+            <div class="up-actions-group">
+                <div class="up-actions">
+                    <a class="up-btn outline-danger" id="upDownloadTemplate" href="../assets/EjemploSubirPracticantes.xlsx" download="EjemploSubirPracticantes.xls">Descargar Plantilla Excel</a>
+                </div>
+                <div class="up-actions">
+                    <button class="up-btn primary" id="upAnalyze" type="submit">Analizar Excel</button>
+                </div>
+            </div>
         </form>
         <p class="up-hint">No se asignarán horarios ni se modificarán empleados existentes. Revisa los datos antes de confirmar.</p>
     </section>

@@ -485,3 +485,25 @@ ON DUPLICATE KEY UPDATE
 
 ALTER TABLE Empleados
 MODIFY COLUMN Horas_Requeridas DECIMAL(7,2) NULL;
+
+INSERT INTO permisos (
+    codigo,
+    grupo,
+    nombre,
+    reservado
+)
+VALUES
+(
+    'upload.horarios',
+    'Importaciones',
+    'Importar asignaciones de horarios',
+    0
+),
+(
+    'upload.asistencias',
+    'Importaciones',
+    'Importar asistencias históricas',
+    0
+)
+ON DUPLICATE KEY UPDATE
+    nombre = VALUES(nombre);

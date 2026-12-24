@@ -9,3 +9,56 @@
 .up-results{padding:0;overflow:hidden}.up-card-head,.up-footer{padding:18px;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center}.up-card-head h2{margin:0 0 6px}.up-card-head label{font-size:13px}.up-card-head select{border:1px solid #ddd;padding:8px;border-radius:6px;background:#fff}
 .up-scroll{overflow:auto;max-height:550px}.up-main table{width:100%;border-collapse:collapse;font-size:13px}.up-main th,.up-main td{padding:11px 14px;border-bottom:1px solid #edeef0;vertical-align:top;text-align:left;min-width:95px;white-space:normal;overflow-wrap:anywhere;max-width:260px}.up-main th{position:sticky;top:0;background:#f4f4f6;white-space:nowrap}.up-stack{display:grid;gap:5px}.up-muted{color:#686a72}.up-green{color:#207344}.up-chip{padding:4px 8px;border-radius:14px;font-weight:bold;justify-self:start}.up-chip.crear{background:#def3e5;color:#236f43}.up-chip.omitir{background:#e9eaed;color:#555}.up-chip.error{background:#ffe5e9;color:#a30925}
 @media(max-width:750px){.up-main{padding:14px}.up-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.up-card{padding:15px}.up-results{padding:0}}
+.up-actions-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+}
+
+.up-actions {
+    display: inline-flex;
+}
+
+.up-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.up-btn:active {
+    transform: translateY(1px);
+}
+
+.up-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
+}
+
+/* Botón de descarga: blanco, borde rojo, letras rojas */
+.up-btn.outline-danger {
+    background-color: #ffffff;
+    color: #dc2626;
+    border: 1.5px solid #dc2626;
+}
+
+.up-btn.outline-danger:hover {
+    background-color: #fef2f2;
+    border-color: #b91c1c;
+    color: #b91c1c;
+}
+
+.up-btn.outline-danger:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}

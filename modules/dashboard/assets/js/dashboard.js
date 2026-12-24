@@ -129,7 +129,7 @@
     function renderRow(table,e) {
         const row=table.insertRow();
         const identity=node('div','db-identity');
-        identity.append(node('span','db-key',e.clave),node('strong','',e.nombre),node('span','db-sub','ID: '+e.id_empleado));
+        identity.append(node('span','db-key',e.clave),node('strong','',e.nombre),node('span','db-sub'));
         identity.append(chip(Number(e.activo)===1?'Activo':'Inactivo',Number(e.activo)===1?'ok':'neutral'));
         td(row,identity);
         td(row,date(e.fecha_ingreso));

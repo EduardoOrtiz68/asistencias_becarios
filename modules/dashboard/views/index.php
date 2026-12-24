@@ -183,6 +183,6 @@ $pageTitle = 'Dashboard';
         </div>
     </dialog>
     <input type="hidden" id="dbDocCsrf" value="<?= e(csrfToken()) ?>">
-    <script src="../assets/js/dashboard.js?v=1.3" defer></script>
+    <script src="../assets/js/dashboard.js?v=1.4" defer></script>
 </body>
 </html>

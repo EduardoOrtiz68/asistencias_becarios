@@ -16,10 +16,6 @@
 
 <header class="topbar">
     <div class="topbar-left">
-        <button type="button" id="toggleSidebar" class="sidebar-toggle" aria-label="Abrir o cerrar menú">
-            <i class="fi fi-rr-menu-burger"></i>
-        </button>
-
         <div class="brand">
             <img
                 src="../../../public/img/bravo-logo.png"

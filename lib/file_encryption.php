@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../config/env.php';
+
 // Formato v1: magic (8 bytes), IV (12), tag (16), ciphertext.
 // La ruta y el MIME se autentican como AAD. No se almacenan claves en la BD.
 const REG_FILE_MAGIC = "BRVENC01";
@@ -8,33 +10,23 @@ const REG_FILE_MAX_BYTES = 10 * 1024 * 1024;
 const REG_FILE_OVERHEAD = 36;
 
 function fileEncryptionKey(): string {
-    $secret = getenv('REGISTROS_DOCUMENT_KEY');
-    if ($secret === false || $secret === '') {
-        // Compatible con un cargador .env existente que utiliza $_ENV.
-        $secret = $_ENV['REGISTROS_DOCUMENT_KEY'] ?? null;
+    static $cachedKey = null;
+    static $envLoaded = false;
+
+    if ($cachedKey !== null) {
+        return $cachedKey;
     }
-    if ($secret === null || $secret === false || $secret === '') {
-        // Opcional: .env privado indicado en el entorno de Apache; nunca dentro de htdocs.
-        $envFile = getenv('REGISTROS_ENV_FILE');
-        if (is_string($envFile) && $envFile !== '') {
-            $file = realpath($envFile);
-            $docRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
-            $public = $docRoot !== '' ? realpath($docRoot) : false;
-            $normalize = static function(string $v): string {
-                $v = rtrim(str_replace('\\','/',$v),'/');
-                return DIRECTORY_SEPARATOR === '\\' ? strtolower($v) : $v;
-            };
-            if (!$file || !$public || !is_file($file) || !is_readable($file) ||
-                $normalize($file) === $normalize($public) ||
-                strpos($normalize($file), $normalize($public).'/') === 0) {
-                throw new RuntimeException('La ruta del .env debe ser privada y estar fuera de la web.');
-            }
-            $vars = @parse_ini_file($file, false, INI_SCANNER_RAW);
-            if (!is_array($vars)) throw new RuntimeException('No se pudo leer el .env privado.');
-            $secret = $vars['REGISTROS_DOCUMENT_KEY'] ?? null;
-            unset($vars);
+
+    $secret = getValueInEnv('REGISTROS_DOCUMENT_KEY');
+    if (($secret === null || $secret === '') && !$envLoaded) {
+        $envPath = __DIR__ . '/../.env';
+        if (is_file($envPath) && is_readable($envPath)) {
+            loadEnv($envPath);
         }
+        $envLoaded = true;
+        $secret = getValueInEnv('REGISTROS_DOCUMENT_KEY');
     }
+
     if (!is_string($secret) || !preg_match('/^[A-Za-z0-9+\/]{43}=$/D', $secret)) {
         throw new RuntimeException('Falta configurar REGISTROS_DOCUMENT_KEY (Base64 de 32 bytes aleatorios).');
     }
@@ -42,8 +34,12 @@ function fileEncryptionKey(): string {
     if ($key === false || strlen($key) !== 32 || base64_encode($key) !== $secret) {
         throw new RuntimeException('Clave de documentos inválida.');
     }
-    if (!extension_loaded('openssl')) throw new RuntimeException('OpenSSL no está habilitado.');
-    return $key;
+    if (!extension_loaded('openssl')) {
+        throw new RuntimeException('OpenSSL no está habilitado.');
+    }
+
+    $cachedKey = $key;
+    return $cachedKey;
 }
 
 function encryptFileContents(string $plain, string $context): string {

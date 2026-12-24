@@ -469,3 +469,19 @@ OR (r.nombre='Consulta' AND p.codigo IN ('dashboard.ver','empleados.ver','depart
 
 -- Las cuentas existentes quedan sin permisos hasta asignarles rol.
 UPDATE users SET id_rol=(SELECT id_rol FROM roles WHERE nombre='Sin acceso') WHERE id_rol IS NULL;
+INSERT INTO permisos (
+    codigo,
+    grupo,
+    nombre,
+    reservado
+) VALUES (
+    'upload.importar',
+    'Importaciones',
+    'Importar practicantes desde Excel',
+    0
+)
+ON DUPLICATE KEY UPDATE
+    nombre = 'Importar practicantes desde Excel';
+
+ALTER TABLE Empleados
+MODIFY COLUMN Horas_Requeridas DECIMAL(7,2) NULL;

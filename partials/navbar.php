@@ -66,6 +66,10 @@
                 <i class="fi fi-rr-user"></i>
                 Usuarios
             </a>
+            <a href="/registros/modules/upload/views/index.php" class="sidebar-link">
+                <i class="fi fi-rr-file-excel"></i>
+                Importar Excel
+            </a>
         </nav>
 
         <div class="sidebar-footer">

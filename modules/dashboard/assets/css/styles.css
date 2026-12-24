@@ -16,6 +16,8 @@
 .db-stat small {color:var(--db-muted);font-size:11px;line-height:1.4}
 .db-button {border:1px solid #d7d9dd;background:#fff;border-radius:7px;color:#262626;padding:9px 13px;font:600 13px Arial,Helvetica,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 .db-button:hover {background:#f0f1f3}
+.db-button2 {border:1px solid #d7d9dd;background:#fff;border-radius:7px;color:#262626;padding:9px 13px;font:600 13px Arial,Helvetica,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.db-button2:hover {background:#f0f1f3}
 .db-primary {background:var(--db-red);color:white;border-color:var(--db-red)}
 .db-primary:hover {background:#8d0019}
 .db-button:disabled {opacity:.45;cursor:not-allowed}
@@ -89,6 +91,8 @@
 .db-editor legend {font-size:13px;font-weight:700;}
 .db-editor .db-edit-help {font-size:12px;color:#687078;line-height:1.5;}
 .db-editor .db-edit-help a {color:#b50925;}
+.db-primary2 {background:#b50925;color:white;border-color:#b50925;}
+.db-primary2:hover {background:#8d0019;}
 .db-editor .db-primary {background:#b50925;color:white;border-color:#b50925;}
 .db-editor .db-primary:hover {background:#8d0019;}
 .db-edit-footer {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;}

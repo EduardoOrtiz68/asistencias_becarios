@@ -12,7 +12,7 @@ $pageTitle = 'Dashboard';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | Control de asistencia</title>
-    <link rel="stylesheet" href="../assets/css/styles.css?v=1.2">
+    <link rel="stylesheet" href="../assets/css/styles.css?v=1.3">
     <link rel="stylesheet" href="../assets/css/documents.css?v=1.0">
 </head>
 <body class="app-shell">
@@ -174,7 +174,7 @@ $pageTitle = 'Dashboard';
                 <label for="dbDocFile">Subir documento</label>
                 <p class="db-sub">PDF, JPG o PNG · Máximo 10 MB por archivo</p>
                 <input type="file" id="dbDocFile" accept="application/pdf,image/jpeg,image/png" required>
-                <button type="submit" class="db-button db-primary" id="dbDocUploadButton">Subir archivo</button>
+                <button type="submit" class="db-button2 db-primary2" id="dbDocUploadButton">Subir archivo</button>
                 <small>Se guardará cifrado y marcará la entrega automáticamente.</small>
             </form>
             <h3>Archivos registrados</h3>

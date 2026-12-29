@@ -35,7 +35,7 @@
                 td(tr,stack(r.fecha_inicio,r.fecha_fin??'Sin fecha fin'));
                 td(tr,r.accion==='crear'?'Nueva asignación':r.accion==='omitir'?'Asignado':'—');
             }else{
-                td(tr,stack(r.fecha_llegada||(r.fecha&&r.entrada?r.fecha+' '+r.entrada:null),r.fecha_salida||r.salida));
+                td(tr,stack(r.fecha_llegada||(r.fecha&&r.entrada?r.fecha+' '+r.entrada:(r.fecha?r.fecha+' · Sin entrada':'—')),r.fecha_salida||r.salida||(r.fecha?'Sin salida':'—')));
                 td(tr,r.puntual===1?'A tiempo':r.puntual===0?'Retardo':r.descanso?'Descanso · sin evaluar':'—');
             }
             const box=node('div',undefined,'up-stack');

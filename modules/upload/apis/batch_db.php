@@ -34,7 +34,9 @@ function batchClassify(PDO $pdo,array $raw,string $kind,array $opts,bool $lock=f
     $now=new DateTimeImmutable('now');
     foreach($raw as $r){
         $r['accion']='error';
-        if(!$r['errores']){
+        if(!$r['errores']&&$kind==='asistencias'&&($r['entrada']??null)===null){
+            $r['accion']='omitir';
+        }elseif(!$r['errores']){
             try{
                 $emp=batchMatch($employees,$r['nombre'],'Empleado');
                 $id=(int)$emp['id'];$r['id_empleado']=$id;$r['nombre_bd']=$emp['nombre'];
@@ -68,13 +70,24 @@ function batchClassify(PDO $pdo,array $raw,string $kind,array $opts,bool $lock=f
                     $r+=batchAttendanceValues($r,$shift,$now);
                     if($r['descanso'])$r['advertencias'][]='Día de descanso: se registran horas, puntualidad sin evaluar.';
                     $day=$r['fecha'].' 00:00:00';$next=(new DateTimeImmutable($r['fecha']))->modify('+1 day')->format('Y-m-d').' 00:00:00';
-                    $stmt=$pdo->prepare('SELECT Fecha_Llegada,Fecha_Salida FROM Llegadas WHERE Id_Empleado=:id AND ((Fecha_Llegada>=:dia AND Fecha_Llegada<:siguiente) OR (Fecha_Llegada<:salida AND Fecha_Salida>:entrada))'.($lock?' FOR UPDATE':''));
-                    $stmt->execute(['id'=>$id,'dia'=>$day,'siguiente'=>$next,'salida'=>$r['fecha_salida'],'entrada'=>$r['fecha_llegada']]);$existing=$stmt->fetchAll(PDO::FETCH_ASSOC);
+                    // Las entradas abiertas son puntos conocidos, no intervalos infinitos.
+                    $params=['id'=>$id,'dia'=>$day,'siguiente'=>$next,'entrada'=>$r['fecha_llegada']];
+                    if($r['fecha_salida']===null){
+                        $overlap='Fecha_Llegada<=:punto AND Fecha_Salida>:entrada';
+                        $params['punto']=$r['fecha_llegada'];
+                    }else{
+                        $overlap='(Fecha_Llegada<:salida AND Fecha_Salida>:entrada) OR (Fecha_Salida IS NULL AND Fecha_Llegada>=:entrada_abierta AND Fecha_Llegada<:salida_abierta)';
+                        $params['salida']=$r['fecha_salida'];
+                        $params['entrada_abierta']=$r['fecha_llegada'];
+                        $params['salida_abierta']=$r['fecha_salida'];
+                    }
+                    $stmt=$pdo->prepare('SELECT Fecha_Llegada,Fecha_Salida FROM Llegadas WHERE Id_Empleado=:id AND ((Fecha_Llegada>=:dia AND Fecha_Llegada<:siguiente) OR ('.$overlap.'))'.($lock?' FOR UPDATE':''));
+                    $stmt->execute($params);$existing=$stmt->fetchAll(PDO::FETCH_ASSOC);
                     $same=false;foreach($existing as $old)if($old['Fecha_Llegada']===$r['fecha_llegada']&&$old['Fecha_Salida']===$r['fecha_salida'])$same=true;
                     if($same){$r['accion']='omitir';$r['advertencias'][]='Ya existe la misma entrada y salida; se conserva el registro anterior.';}
                     elseif($existing)throw new InvalidArgumentException('Ya existe otra asistencia ese día o un intervalo solapado. No se sustituye automáticamente.');
                     else{
-                        foreach($plans[$id]??[] as $p)if($p[0]<$r['fecha_salida']&&$p[1]>$r['fecha_llegada'])throw new InvalidArgumentException('Esta jornada se solapa con otra fila del Excel.');
+                        foreach($plans[$id]??[] as $p)if(batchIntervalsConflict($p[0],$p[1],$r['fecha_llegada'],$r['fecha_salida']))throw new InvalidArgumentException('Esta jornada se solapa con otra fila del Excel.');
                         $plans[$id][]=[$r['fecha_llegada'],$r['fecha_salida']];
                         $r['accion']='crear';
                     }
@@ -111,7 +124,7 @@ function batchConfirm(PDO $pdo,array $preview,array $actor):array {
             foreach($result['filas'] as $r)if($r['accion']==='crear'){
                 $stmt->execute([$r['id_empleado'],$r['id_turno'],$r['fecha_llegada'],$r['fecha_salida'],$r['puntual'],$r['tolerancia']]);
                 $newId=$pdo->lastInsertId();
-                $audit->execute([$newId,$who,$r['fecha_llegada'].' / '.$r['fecha_salida'],'Alta histórica por importación Excel. Hoja '.$r['hoja'].', fila '.$r['fila'].'.']);
+                $audit->execute([$newId,$who,$r['fecha_llegada'].' / '.($r['fecha_salida']??'Sin salida'),'Alta histórica por importación Excel. Hoja '.$r['hoja'].', fila '.$r['fila'].'.']);
                 $count++;
             }
         }

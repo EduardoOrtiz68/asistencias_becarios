@@ -143,12 +143,15 @@ try {
 
     if ($idArea === null) {
 
+
         // REGISTRAR DEPARTAMENTO
 
         $sql = "
-            INSERT INTO Areas (
+            INSERT INTO dbo.Areas (
                 Nombre
-            ) VALUES (
+            )
+            OUTPUT INSERTED.Id_Area
+            VALUES (
                 :nombre
             )
         ";
@@ -159,7 +162,13 @@ try {
             ':nombre' => $nombre
         ]);
 
-        $idArea = (int) $pdo->lastInsertId();
+
+        // OBTENER ID GENERADO POR SQL SERVER
+
+        $idArea = (int)$stmt->fetchColumn();
+
+        $stmt->closeCursor();
+
 
         answerBackend(
             'success',
@@ -179,7 +188,7 @@ try {
     // ACTUALIZAR DEPARTAMENTO
 
     $sql = "
-        UPDATE Areas
+        UPDATE dbo.Areas
         SET Nombre = :nombre
         WHERE Id_Area = :id_area
     ";
@@ -192,15 +201,20 @@ try {
     ]);
 
 
-    // Si no hubo cambios, comprobar si existe.
-    // rowCount() también devuelve cero cuando se
-    // guarda exactamente el mismo nombre.
+    // OBTENER CANTIDAD DE REGISTROS AFECTADOS
 
-    if ($stmt->rowCount() === 0) {
+    $affectedRows = $stmt->rowCount();
+
+    $stmt->closeCursor();
+
+
+    // Si no hubo registros afectados, comprobar si existe.
+
+    if ($affectedRows === 0) {
 
         $check = $pdo->prepare("
             SELECT Id_Area
-            FROM Areas
+            FROM dbo.Areas
             WHERE Id_Area = :id_area
         ");
 
@@ -208,7 +222,11 @@ try {
             ':id_area' => $idArea
         ]);
 
-        if ($check->fetchColumn() === false) {
+        $existingArea = $check->fetchColumn();
+
+        $check->closeCursor();
+
+        if ($existingArea === false) {
 
             answerBackend(
                 'error',
@@ -236,11 +254,12 @@ try {
 
 } catch (PDOException $error) {
 
-    $mysqlError = (int) ($error->errorInfo[1] ?? 0);
+    $sqlServerError = (int)($error->errorInfo[1] ?? 0);
 
-    // Nombre duplicado.
 
-    if ($mysqlError === 1062) {
+    // NOMBRE DUPLICADO
+
+    if (in_array($sqlServerError, [2601, 2627], true)) {
 
         answerBackend(
             'error',

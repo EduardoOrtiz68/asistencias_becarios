@@ -124,15 +124,13 @@ try {
     if ($source === 'qr') {
 
         $sql = "
-            SELECT
+            SELECT TOP (1)
                 Id_Empleado,
                 Clave,
                 Nombre_Empleado,
                 Activo
-            FROM Empleados
+            FROM dbo.Empleados WITH (UPDLOCK, HOLDLOCK)
             WHERE Clave = :codigo
-            LIMIT 1
-            FOR UPDATE
         ";
 
         $stmt = $pdo->prepare($sql);
@@ -142,6 +140,7 @@ try {
         ]);
 
         $employee = $stmt->fetch(PDO::FETCH_ASSOC);
+        $stmt->closeCursor();
 
         if (!$employee) {
 
@@ -159,7 +158,7 @@ try {
         // 5. BUSCAR EMPLEADO MEDIANTE CREDENCIALES
 
         $sql = "
-            SELECT
+            SELECT TOP (1)
                 U.user_id,
                 U.nombre_usuario,
                 U.password,
@@ -167,12 +166,10 @@ try {
                 E.Clave,
                 E.Nombre_Empleado,
                 E.Activo
-            FROM users U
-            INNER JOIN Empleados E
+            FROM dbo.users U WITH (UPDLOCK, HOLDLOCK)
+            INNER JOIN dbo.Empleados E WITH (UPDLOCK, HOLDLOCK)
                 ON E.Id_Empleado = U.Id_Empleado
             WHERE U.nombre_usuario = :usuario
-            LIMIT 1
-            FOR UPDATE
         ";
 
         $stmt = $pdo->prepare($sql);
@@ -182,6 +179,7 @@ try {
         ]);
 
         $employee = $stmt->fetch(PDO::FETCH_ASSOC);
+        $stmt->closeCursor();
 
         if (
             !$employee ||
@@ -238,20 +236,18 @@ try {
 
 
     $stmt = $pdo->prepare("
-        SELECT
+        SELECT TOP (2)
             Id_Llegada,
             Id_Turno,
             Fecha_Llegada,
             Fecha_Salida,
             Llegada_A_Tiempo,
             Minutos_Tolerancia_Dados
-        FROM Llegadas
+        FROM dbo.Llegadas WITH (UPDLOCK, HOLDLOCK)
         WHERE Id_Empleado = :id_empleado
         AND Fecha_Llegada >= :inicio_dia
         AND Fecha_Llegada < :fin_dia
         ORDER BY Fecha_Llegada DESC, Id_Llegada DESC
-        LIMIT 2
-        FOR UPDATE
     ");
 
     $stmt->execute([
@@ -261,6 +257,7 @@ try {
     ]);
 
     $registrosHoy = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
 
 
     // VERIFICAR REGISTROS INCONSISTENTES
@@ -341,7 +338,7 @@ try {
         // ACTUALIZAR REGISTRO DE ASISTENCIA
 
         $stmt = $pdo->prepare("
-            UPDATE Llegadas
+            UPDATE dbo.Llegadas
             SET Fecha_Salida = :fecha_salida
             WHERE Id_Llegada = :id_llegada
             AND Id_Empleado = :id_empleado
@@ -370,6 +367,7 @@ try {
 
         // CONFIRMAR TRANSACCION
 
+        $stmt->closeCursor();
         $pdo->commit();
 
 
@@ -430,12 +428,11 @@ try {
     // 8. EVITAR REGISTROS DUPLICADOS
 
     $stmt = $pdo->prepare("
-        SELECT Id_Llegada
-        FROM Llegadas
+        SELECT TOP (1) Id_Llegada
+        FROM dbo.Llegadas
         WHERE Id_Empleado = :id_empleado
         AND Fecha_Llegada >= :fecha_limite
         AND Fecha_Llegada <= :fecha_actual
-        LIMIT 1
     ");
 
     $stmt->execute([
@@ -459,17 +456,20 @@ try {
     }
 
 
+    $stmt->closeCursor();
+
+
     // 9. OBTENER HORARIO VIGENTE DEL EMPLEADO
 
     $stmt = $pdo->prepare("
-        SELECT
+        SELECT TOP (1)
             T.Id_Turno,
             T.Nombre,
             T.Hora_Entrada,
             T.Hora_Salida,
-            T.Minutos_Tolerancia_Default
-        FROM Asignacion_Turnos AT
-        INNER JOIN Turnos T
+            T.Tolerancia_Min_Default AS Minutos_Tolerancia_Default
+        FROM dbo.Asignacion_Turnos AT
+        INNER JOIN dbo.Turnos T
             ON T.Id_Turno = AT.Id_Turno
         WHERE AT.Id_Empleado = :id_empleado
         AND AT.Fecha_Inicio <= :fecha_inicio
@@ -480,7 +480,6 @@ try {
         ORDER BY
             AT.Fecha_Inicio DESC,
             AT.Id_Asignacion DESC
-        LIMIT 1
     ");
 
     $stmt->execute([
@@ -490,6 +489,7 @@ try {
     ]);
 
     $turno = $stmt->fetch(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
 
 
     // 10. CALCULAR TOLERANCIA
@@ -552,7 +552,7 @@ try {
     // 11. REGISTRAR ASISTENCIA
 
     $sql = "
-        INSERT INTO Llegadas (
+        INSERT INTO dbo.Llegadas (
             Id_Empleado,
             Id_Turno,
             Id_Punto,
@@ -560,7 +560,9 @@ try {
             Fecha_Salida,
             Llegada_A_Tiempo,
             Minutos_Tolerancia_Dados
-        ) VALUES (
+        )
+        OUTPUT INSERTED.Id_Llegada
+        VALUES (
             :id_empleado,
             :id_turno,
             NULL,
@@ -581,7 +583,8 @@ try {
         ':minutos_tolerancia' => $minutosTolerancia
     ]);
 
-    $idLlegada = (int) $pdo->lastInsertId();
+    $idLlegada = (int) $stmt->fetchColumn();
+    $stmt->closeCursor();
 
     $pdo->commit();
 

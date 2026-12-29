@@ -42,6 +42,17 @@ function batchTime(string $s):string {
     if($h>23||$min>59||$sec>59)throw new InvalidArgumentException('Hora fuera de rango.');
     return sprintf('%02d:%02d:%02d',$h,$min,$sec);
 }
+// Una celda sin marca no es una hora inválida. El 0 de Excel sí es medianoche.
+function batchOptionalTime(string $s):?string {
+    if(in_array(batchNorm($s),['','n/a','na','-','sin registro'],true))return null;
+    return batchTime($s);
+}
+function batchIntervalsConflict(string $a,?string $b,string $c,?string $d):bool {
+    if($b===null&&$d===null)return $a===$c;
+    if($b===null)return $c<=$a&&$a<$d;
+    if($d===null)return $a<=$c&&$c<$b;
+    return $a<$d&&$c<$b;
+}
 function batchName(string $name,int $length=120):string {
     if($name===''||mb_strlen($name,'UTF-8')>$length||preg_match('/[\x00-\x1F\x7F]/',$name))throw new InvalidArgumentException('Nombre vacío o inválido.');
     return $name;
@@ -68,18 +79,33 @@ function batchParse(array $book,string $kind):array {
             if($n<=$start)continue;
             $r=['hoja'=>$name,'fila'=>$n,'nombre'=>$employee??'','errores'=>[],'advertencias'=>[]];
             try{
-                $a=batchCell($cells,'A');$b=batchCell($cells,'B');$c=batchCell($cells,'C');
-                if($a===''&&$b===''&&$c==='')continue;
+                $b=batchCell($cells,'B');$c=batchCell($cells,'C');
                 if($kind==='horarios'){
+                    $a=batchCell($cells,'A');
+                    if($a===''&&$b===''&&$c==='')continue;
                     $r['nombre']=batchName($a);$r['horario']=batchName($b,100);
                     $key=batchNorm($r['nombre']);
                 }else{
-                    $r['fecha']=batchDate($a,$book['date1904']);
-                    $r['entrada']=batchTime($b);$r['salida']=batchTime($c);
-                    $key=batchNorm($employee).'|'.$r['fecha'];
+                    $r['entrada']=batchOptionalTime($b);
+                    $r['salida']=batchOptionalTime($c);
+
+                    // Día sin ninguna marca: ignorar por completo.
+                    // No se agrega a la vista previa, errores, omitidos ni duplicados.
+                    if($r['entrada']===null&&$r['salida']===null)continue;
+
+                    $r['fecha']=batchDate(batchCell($cells,'A'),$book['date1904']);
+                    if($r['entrada']===null){
+                        $r['advertencias'][]='Sin hora de entrada: se omite la fila para no inventar una llegada.';
+                        $key=null;
+                    }else{
+                        if($r['salida']===null)$r['advertencias'][]='Sin salida: se guardará una asistencia abierta, sin horas trabajadas calculables.';
+                        $key=batchNorm($employee).'|'.$r['fecha'];
+                    }
                 }
-                if(isset($seen[$key]))throw new InvalidArgumentException('Registro duplicado dentro del archivo. Primera aparición: '.$seen[$key].'.');
-                $seen[$key]=$name.' fila '.$n;
+                if($key!==null){
+                    if(isset($seen[$key]))throw new InvalidArgumentException('Registro duplicado dentro del archivo. Primera aparición: '.$seen[$key].'.');
+                    $seen[$key]=$name.' fila '.$n;
+                }
             }catch(InvalidArgumentException $e){$r['errores'][]=$e->getMessage();}
             $out[]=$r;
             if(count($out)>3000)throw new InvalidArgumentException('Máximo 3000 registros por archivo.');
@@ -99,16 +125,17 @@ function batchHours(array $shift,string $day):array {
 function batchAttendanceValues(array $r,array $shift,DateTimeImmutable $now):array {
     [$entry,$exit]=batchHours($shift,$r['fecha']);
     $zone=$now->getTimezone();
+    if(($r['entrada']??null)===null)throw new InvalidArgumentException('No se puede crear una asistencia sin entrada.');
     $arrival=new DateTimeImmutable($r['fecha'].' '.$r['entrada'],$zone);
-    $departure=new DateTimeImmutable($r['fecha'].' '.$r['salida'],$zone);
-    if($departure<$arrival){
+    $departure=($r['salida']??null)===null?null:new DateTimeImmutable($r['fecha'].' '.$r['salida'],$zone);
+    if($departure!==null&&$departure<$arrival){
         if($entry===null||$exit>=$entry)throw new InvalidArgumentException('La salida es anterior a la entrada y el horario no es nocturno.');
         $departure=$departure->modify('+1 day');
     }
-    if($arrival>$now||$departure>$now)throw new InvalidArgumentException('No se admiten asistencias futuras.');
-    if($departure===$arrival||$departure->getTimestamp()<=$arrival->getTimestamp())throw new InvalidArgumentException('La salida debe ser posterior a la entrada.');
+    if($arrival>$now||($departure!==null&&$departure>$now))throw new InvalidArgumentException('No se admiten asistencias futuras.');
+    if($departure!==null&&$departure<=$arrival)throw new InvalidArgumentException('La salida debe ser posterior a la entrada.');
     $tol=$entry===null?0:(int)$shift['Tolerancia_Min_Default'];
     $punctual=$entry===null?null:($arrival<=(new DateTimeImmutable($r['fecha'].' '.$entry,$zone))->modify('+'.$tol.' minutes')?1:0);
-    return ['fecha_llegada'=>$arrival->format('Y-m-d H:i:s'),'fecha_salida'=>$departure->format('Y-m-d H:i:s'),
+    return ['fecha_llegada'=>$arrival->format('Y-m-d H:i:s'),'fecha_salida'=>$departure===null?null:$departure->format('Y-m-d H:i:s'),
         'puntual'=>$punctual,'tolerancia'=>$tol,'descanso'=>$entry===null];
 }

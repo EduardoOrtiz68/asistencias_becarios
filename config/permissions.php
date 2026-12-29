@@ -8,14 +8,31 @@ require_once __DIR__.'/permissions_logic.php';
 
 function aclLoad(PDO $pdo,int $id):?array {
     // Una única consulta: las cuentas y sus permisos se comprueban juntos.
-    $stmt=$pdo->prepare("SELECT u.user_id,u.nombre_usuario,u.activo,u.es_superadmin,u.auth_version,u.id_rol,
-        p.codigo,p.reservado,rp.codigo AS permiso_rol,up.permitido
-        FROM users u CROSS JOIN permisos p
-        LEFT JOIN roles_permisos rp ON rp.id_rol=u.id_rol AND rp.codigo=p.codigo
-        LEFT JOIN usuarios_permisos up ON up.user_id=u.user_id AND up.codigo=p.codigo
-        WHERE u.user_id=:id");
-    $stmt->execute(['id'=>$id]);
-    $rows=$stmt->fetchAll(PDO::FETCH_ASSOC);
+    $stmt = $pdo->prepare("
+        SELECT
+            u.user_id,
+            u.nombre_usuario,
+            u.activo,
+            u.es_superadmin,
+            u.auth_version,
+            u.id_rol,
+            p.codigo,
+            p.reservado,
+            rp.codigo AS permiso_rol,
+            up.permitido
+        FROM users u
+        CROSS JOIN permisos p
+        LEFT JOIN roles_permisos rp
+            ON rp.id_rol = u.id_rol
+            AND rp.codigo = p.codigo
+        LEFT JOIN usuarios_permisos up
+            ON up.user_id = u.user_id
+            AND up.codigo = p.codigo
+        WHERE u.user_id = :id
+    ");
+
+    $stmt->execute(['id' => $id]);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
     if(!$rows||(int)$rows[0]['activo']!==1)return null;
     $first=$rows[0];$catalog=[];$role=[];$overrides=[];
     foreach($rows as $r){

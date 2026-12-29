@@ -82,7 +82,7 @@ try {
     $pdo = getConnection();
 
     $sql = "
-        DELETE FROM Areas
+        DELETE FROM dbo.Areas
         WHERE Id_Area = :id_area
     ";
 
@@ -117,11 +117,11 @@ try {
 
 } catch (PDOException $error) {
 
-    $mysqlError = (int) ($error->errorInfo[1] ?? 0);
+    $sqlServerError = (int) ($error->errorInfo[1] ?? 0);
 
     // El departamento tiene empleados asociados.
 
-    if ($mysqlError === 1451) {
+    if ($sqlServerError === 547) {
 
         answerBackend(
             'error',

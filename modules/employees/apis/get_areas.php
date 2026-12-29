@@ -13,13 +13,15 @@ try {
         SELECT
             Id_Area AS id_area,
             Nombre AS nombre
-        FROM Areas
+        FROM dbo.Areas
         ORDER BY Nombre ASC
     ";
 
     $stmt = $pdo->query($sql);
 
     $areas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $stmt->closeCursor();
 
     answerBackend(
         'success',

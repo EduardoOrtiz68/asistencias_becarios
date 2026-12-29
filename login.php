@@ -62,7 +62,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // 1. BUSCAR USUARIO ACTIVO
 
             $sql = "
-                SELECT
+                SELECT TOP (1)
                     user_id,
                     nombre_usuario,
                     password,
@@ -73,7 +73,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 FROM users
                 WHERE nombre_usuario = :usuario
                 AND activo = 1
-                LIMIT 1
             ";
 
             $stmt = $pdo->prepare($sql);

@@ -84,6 +84,6 @@ $user=requireAuth();$pageTitle=$shift?'Importar horarios':'Importar asistencias'
     </section>
     <section class="up-card" id="batchDone" hidden><h2>Importación terminada</h2><p id="batchResult"></p><div class="up-actions"><a class="up-btn" href="../../schedules/views/index.php">Ir a horarios</a><a class="up-btn" href="../../revision/views/index.php">Ir a revisión</a></div></section>
 </main>
-<script src="../assets/js/batch.js?v=1" defer></script>
+<script src="../assets/js/batch.js?v=1.1d" defer></script>
 </body>
 </html>

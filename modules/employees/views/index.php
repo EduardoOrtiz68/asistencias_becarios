@@ -72,7 +72,7 @@ $pageTitle = 'Empleados';
                     </div>
                     <select id="filterEmployeeStatus" class="employee-status-filter" aria-label="Filtrar empleados por estado">
                         <option value="all">Todos</option>
-                        <option value="1">Activos</option>
+                        <option value="1" selected>Activos</option>
                         <option value="0">Inactivos</option>
                     </select>
                 </div>

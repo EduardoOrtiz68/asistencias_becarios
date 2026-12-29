@@ -377,3 +377,18 @@ WHERE id_rol IS NULL;
 
 COMMIT TRANSACTION;
 GO
+
+
+USE control_asistencias;
+
+INSERT INTO dbo.permisos (codigo, grupo, nombre, reservado)
+SELECT v.codigo, v.grupo, v.nombre, v.reservado
+FROM (VALUES
+    (N'empleados.crear', N'Empleados', N'Crear empleados', 0),
+    (N'empleados.editar', N'Empleados', N'Editar datos generales', 0)
+) AS v(codigo, grupo, nombre, reservado)
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM dbo.permisos p
+    WHERE p.codigo = v.codigo
+);

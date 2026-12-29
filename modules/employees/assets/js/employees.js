@@ -394,14 +394,36 @@ async function renderBranches() {
     }
 }
 function openBranchForm(branch = null) {
+
     if (branchesBusy || branchFormModal.open) return;
+
     branchEl('branchForm').reset();
-    branchEl('branchId').value = branch ? branch.id_sucursal : '';
-    branchEl('branchTitle').textContent = branch ? 'Editar sucursal' : 'Nueva sucursal';
-    branchEl('branchName').value = branch ? branch.nombre : '';
-    branchEl('branchActive').value = branch ? String(branch.activo) : '1';
+
+    branchEl('branchId').value =
+        branch ? branch.id_sucursal : '';
+
+    branchEl('branchTitle').textContent =
+        branch ? 'Editar sucursal' : 'Nueva sucursal';
+
+    branchEl('branchName').value =
+        branch ? branch.nombre : '';
+
+    branchEl('branchActive').value =
+        branch ? String(branch.activo) : '1';
+
+
+    // CARGAR ZONA HORARIA
+
+    branchEl('branchTimezone').value =
+        branch
+            ? (branch.zona_horaria || 'America/Mexico_City')
+            : 'America/Mexico_City';
+
+
     branchEl('branchFormMessage').textContent = '';
+
     branchFormModal.showModal();
+
 }
 branchEl('btnManageBranches').addEventListener('click', async () => {
     if (employeeBusy || branchesBusy || branchesModal.open) return;

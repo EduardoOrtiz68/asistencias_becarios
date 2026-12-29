@@ -175,13 +175,131 @@ $pageTitle = 'Empleados';
             <button type="button" id="btnCloseBranchForm" class="icon-button" aria-label="Cerrar">×</button>
         </div>
         <form id="branchForm">
-            <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
-            <input type="hidden" name="id_sucursal" id="branchId">
-            <div class="form-group"><label for="branchName">Nombre</label><input id="branchName" name="nombre" maxlength="100" required></div>
-            <div class="form-group"><label for="branchActive">Estado</label><select id="branchActive" name="activo"><option value="1">Activa</option><option value="0">Inactiva</option></select></div>
-            <p class="employee-help">Desactivar conserva a los empleados vinculados y evita nuevas asignaciones.</p>
-            <p id="branchFormMessage" class="form-error" role="alert"></p>
-            <div class="modal-footer"><button type="submit" id="btnSaveBranch" class="btn btn-primary">Guardar sucursal</button></div>
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= e(csrfToken()) ?>"
+            >
+
+            <input
+                type="hidden"
+                name="id_sucursal"
+                id="branchId"
+            >
+
+
+            <!-- NOMBRE -->
+
+            <div class="form-group">
+
+                <label for="branchName">Nombre</label>
+
+                <input
+                    id="branchName"
+                    name="nombre"
+                    maxlength="100"
+                    required
+                >
+
+            </div>
+
+
+            <!-- ZONA HORARIA -->
+
+            <div class="form-group">
+
+                <label for="branchTimezone">Zona horaria</label>
+
+                <select
+                    id="branchTimezone"
+                    name="zona_horaria"
+                    required
+                >
+
+                    <option value="America/Mexico_City" selected>
+                        Ciudad de México (Predeterminada)
+                    </option>
+
+                    <?php
+                    $timezones = DateTimeZone::listIdentifiers(
+                        DateTimeZone::PER_COUNTRY,
+                        'MX'
+                    );
+
+                    foreach ($timezones as $timezone):
+
+                        if ($timezone === 'America/Mexico_City') {
+                            continue;
+                        }
+
+                        $label = str_replace(
+                            '_',
+                            ' ',
+                            substr(
+                                $timezone,
+                                strrpos($timezone, '/') + 1
+                            )
+                        );
+                    ?>
+
+                        <option value="<?= e($timezone) ?>">
+                            <?= e($label) ?>
+                        </option>
+
+                    <?php endforeach; ?>
+
+                </select>
+
+                <p class="employee-help">
+                    Determina la hora local utilizada para registrar
+                    las entradas y salidas de los empleados de esta sucursal.
+                </p>
+
+            </div>
+
+
+            <!-- ESTADO -->
+
+            <div class="form-group">
+
+                <label for="branchActive">Estado</label>
+
+                <select id="branchActive" name="activo">
+
+                    <option value="1">Activa</option>
+
+                    <option value="0">Inactiva</option>
+
+                </select>
+
+            </div>
+
+
+            <p class="employee-help">
+                Desactivar conserva a los empleados vinculados
+                y evita nuevas asignaciones.
+            </p>
+
+            <p
+                id="branchFormMessage"
+                class="form-error"
+                role="alert"
+            ></p>
+
+
+            <div class="modal-footer">
+
+                <button
+                    type="submit"
+                    id="btnSaveBranch"
+                    class="btn btn-primary"
+                >
+                    Guardar sucursal
+                </button>
+
+            </div>
+
         </form>
     </dialog>
     <dialog id="qrModal" class="modal qr-modal">
@@ -249,7 +367,7 @@ $pageTitle = 'Empleados';
     </dialog>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="../assets/js/employees.js?v=2.2" defer></script>
+    <script src="../assets/js/employees.js?v=2.3" defer></script>
     <script src="../assets/js/employee-dossier.js?v=1.0" defer></script>
     <?php require __DIR__ . '/../partials/departaments.php'; ?>
 </body>

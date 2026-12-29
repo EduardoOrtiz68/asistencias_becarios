@@ -13,7 +13,8 @@ try {
         SELECT
             Id_Sucursal AS id_sucursal,
             Nombre AS nombre,
-            Activo AS activo
+            Activo AS activo,
+            Zona_Horaria AS zona_horaria
         FROM dbo.Sucursales
         ORDER BY Activo DESC, Nombre
     ";

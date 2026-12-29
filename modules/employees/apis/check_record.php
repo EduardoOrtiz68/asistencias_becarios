@@ -125,12 +125,17 @@ try {
 
         $sql = "
             SELECT TOP (1)
-                Id_Empleado,
-                Clave,
-                Nombre_Empleado,
-                Activo
-            FROM dbo.Empleados WITH (UPDLOCK, HOLDLOCK)
-            WHERE Clave = :codigo
+                E.Id_Empleado,
+                E.Clave,
+                E.Nombre_Empleado,
+                E.Activo,
+                E.Id_Sucursal,
+                S.Nombre AS Sucursal,
+                S.Zona_Horaria
+            FROM dbo.Empleados E WITH (UPDLOCK, HOLDLOCK)
+            LEFT JOIN dbo.Sucursales S
+                ON S.Id_Sucursal = E.Id_Sucursal
+            WHERE E.Clave = :codigo
         ";
 
         $stmt = $pdo->prepare($sql);
@@ -165,10 +170,15 @@ try {
                 E.Id_Empleado,
                 E.Clave,
                 E.Nombre_Empleado,
-                E.Activo
+                E.Activo,
+                E.Id_Sucursal,
+                S.Nombre AS Sucursal,
+                S.Zona_Horaria
             FROM dbo.users U WITH (UPDLOCK, HOLDLOCK)
             INNER JOIN dbo.Empleados E WITH (UPDLOCK, HOLDLOCK)
                 ON E.Id_Empleado = U.Id_Empleado
+            LEFT JOIN dbo.Sucursales S
+                ON S.Id_Sucursal = E.Id_Sucursal
             WHERE U.nombre_usuario = :usuario
         ";
 
@@ -215,9 +225,32 @@ try {
     $idEmpleado = (int) $employee['Id_Empleado'];
 
 
-    // 7. OBTENER FECHA Y HORA DEL SERVIDOR
+    // 7. OBTENER FECHA Y HORA LOCAL DE LA SUCURSAL
 
-    $ahora = new DateTimeImmutable('now');
+    // El servidor proporciona el instante real. La sucursal determina
+    // la zona horaria, sin confiar en el reloj del navegador.
+    // Los empleados antiguos sin sucursal usan Ciudad de México.
+
+    $zonaHoraria = $employee['Zona_Horaria'] ?? 'America/Mexico_City';
+
+    if ($zonaHoraria === '') {
+        $zonaHoraria = 'America/Mexico_City';
+    }
+
+    if (!in_array($zonaHoraria, DateTimeZone::listIdentifiers(), true)) {
+        attendanceError(
+            'La zona horaria de la sucursal no es válida. Solicita una revisión al administrador.',
+            'INVALID_BRANCH_TIMEZONE',
+            $pdo
+        );
+    }
+
+    $zona = new DateTimeZone($zonaHoraria);
+
+    $ahora = new DateTimeImmutable('now', $zona);
+
+    // SQL Server usa DATETIME2(0). Conservar el formato de hora local
+    // empleado por los módulos de revisión y reportes.
 
     $fechaActual = $ahora->format('Y-m-d');
 
@@ -413,6 +446,14 @@ try {
 
                 'minutos_restantes' => $minutos,
 
+                'zona_horaria' => $zonaHoraria,
+                'id_sucursal' => $employee['Id_Sucursal'] === null
+                    ? null
+                    : (int)$employee['Id_Sucursal'],
+                'sucursal' => $employee['Sucursal'],
+                'hora_actual' => $ahora->format('H:i:s'),
+                'fecha_hora_local' => $ahora->format(DateTimeInterface::ATOM),
+
                 'metodo' => $source
             ]
         );
@@ -530,7 +571,7 @@ try {
         // Verificar si llegó a tiempo.
 
         $llegadaATiempo = (
-            $fechaLlegada <= $horaLimite->format('Y-m-d H:i:s')
+            $ahora->getTimestamp() <= $horaLimite->getTimestamp()
         ) ? 1 : 0;
 
 
@@ -643,6 +684,14 @@ try {
             'minutos_tolerancia_dados' => $minutosTolerancia,
 
             'minutos_retardo' => $minutosRetardo,
+
+            'zona_horaria' => $zonaHoraria,
+            'id_sucursal' => $employee['Id_Sucursal'] === null
+                ? null
+                : (int)$employee['Id_Sucursal'],
+            'sucursal' => $employee['Sucursal'],
+            'hora_actual' => $ahora->format('H:i:s'),
+            'fecha_hora_local' => $ahora->format(DateTimeInterface::ATOM),
 
             'metodo' => $source
         ]

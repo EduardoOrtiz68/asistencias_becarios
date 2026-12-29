@@ -13,6 +13,51 @@ $name = formText($data, 'nombre', 100, true);
 
 $active = formFlag($data['activo'] ?? null);
 
+
+// ==========================================
+// VALIDAR ZONA HORARIA
+// ==========================================
+
+$defaultTimezone = 'America/Mexico_City';
+
+$timezone = null;
+
+if (array_key_exists('zona_horaria', $data)) {
+
+    $rawTimezone = $data['zona_horaria'];
+
+    if (!is_string($rawTimezone)) {
+
+        formError(
+            'Zona horaria inválida.',
+            'INVALID_TIMEZONE',
+            422
+        );
+
+    }
+
+    $timezone = trim($rawTimezone);
+
+    if (
+        strlen($timezone) > 100 ||
+        !in_array(
+            $timezone,
+            DateTimeZone::listIdentifiers(),
+            true
+        )
+    ) {
+
+        formError(
+            'Selecciona una zona horaria válida.',
+            'INVALID_TIMEZONE',
+            422
+        );
+
+    }
+
+}
+
+
 $pdo = null;
 
 try {
@@ -21,26 +66,36 @@ try {
 
     $pdo->beginTransaction();
 
+
+    // ==========================================
+    // REGISTRAR NUEVA SUCURSAL
+    // ==========================================
+
     if ($id === null) {
 
+        // UTILIZAR ZONA HORARIA PREDETERMINADA
 
-        // REGISTRAR NUEVA SUCURSAL
+        $timezone = $timezone ?? $defaultTimezone;
+
 
         $stmt = $pdo->prepare("
             INSERT INTO dbo.Sucursales (
                 Nombre,
-                Activo
+                Activo,
+                Zona_Horaria
             )
             OUTPUT INSERTED.Id_Sucursal
             VALUES (
                 :nombre,
-                :activo
+                :activo,
+                :zona_horaria
             )
         ");
 
         $stmt->execute([
             'nombre' => $name,
-            'activo' => $active
+            'activo' => $active,
+            'zona_horaria' => $timezone
         ]);
 
 
@@ -54,10 +109,14 @@ try {
     } else {
 
 
+        // ==========================================
         // VERIFICAR Y BLOQUEAR SUCURSAL
+        // ==========================================
 
         $stmt = $pdo->prepare("
-            SELECT Id_Sucursal
+            SELECT
+                Id_Sucursal,
+                Zona_Horaria
             FROM dbo.Sucursales WITH (UPDLOCK, HOLDLOCK)
             WHERE Id_Sucursal = :id
         ");
@@ -66,11 +125,11 @@ try {
             'id' => $id
         ]);
 
-        $existingBranch = $stmt->fetchColumn();
+        $existingBranch = $stmt->fetch(PDO::FETCH_ASSOC);
 
         $stmt->closeCursor();
 
-        if ($existingBranch === false) {
+        if (!$existingBranch) {
 
             formError(
                 'Sucursal no encontrada.',
@@ -82,19 +141,29 @@ try {
         }
 
 
+        // CONSERVAR ZONA HORARIA SI NO SE ENVÍA
+
+        $timezone = $timezone
+            ?? $existingBranch['Zona_Horaria'];
+
+
+        // ==========================================
         // ACTUALIZAR SUCURSAL
+        // ==========================================
 
         $stmt = $pdo->prepare("
             UPDATE dbo.Sucursales
             SET
                 Nombre = :nombre,
-                Activo = :activo
+                Activo = :activo,
+                Zona_Horaria = :zona_horaria
             WHERE Id_Sucursal = :id
         ");
 
         $stmt->execute([
             'nombre' => $name,
             'activo' => $active,
+            'zona_horaria' => $timezone,
             'id' => $id
         ]);
 
@@ -103,19 +172,24 @@ try {
     }
 
 
+    // ==========================================
     // CONFIRMAR TRANSACCIÓN
+    // ==========================================
 
     $pdo->commit();
 
 
+    // ==========================================
     // RESPONDER AL FRONTEND
+    // ==========================================
 
     answerBackend(
         'success',
         'Sucursal guardada correctamente.',
         '',
         [
-            'id_sucursal' => $id
+            'id_sucursal' => $id,
+            'zona_horaria' => $timezone
         ]
     );
 

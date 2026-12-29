@@ -392,3 +392,14 @@ WHERE NOT EXISTS (
     FROM dbo.permisos p
     WHERE p.codigo = v.codigo
 );
+
+
+USE control_asistencias;
+
+IF COL_LENGTH('dbo.Sucursales', 'Zona_Horaria') IS NULL
+BEGIN
+    ALTER TABLE dbo.Sucursales
+    ADD Zona_Horaria NVARCHAR(100) NOT NULL
+        CONSTRAINT DF_Sucursales_Zona_Horaria
+        DEFAULT (N'America/Mexico_City') WITH VALUES;
+END;

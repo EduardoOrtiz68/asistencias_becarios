@@ -958,41 +958,29 @@
                 </div>
 
                 <!-- ==================================
-                 ESCÁNER QR
-            ================================== -->
-
+                    ESCÁNER QR
+                ================================== -->
                 <section class="tab-panel active" id="panelQr" role="tabpanel">
-
                     <div class="section-heading">
-
                         <h2>
                             Escanear código QR
                         </h2>
-
                         <p>
                             Coloca tu código QR frente
                             a la cámara para registrar
                             tu asistencia.
                         </p>
-
                     </div>
 
                     <!-- ESTADO -->
-
                     <section class="status-box" id="statusBoxQr" data-state="esperando" aria-live="polite">
-
                         <span class="status-badge" id="statusBadgeQr">
                             En espera
                         </span>
-
                         <div class="status-visual">
-
                             <div class="spinner" aria-hidden="true"></div>
-
                             <span class="status-icon" id="statusIconQr" aria-hidden="true"></span>
-
                         </div>
-
                         <h3 class="status-title" id="statusTitleQr">
                             Esperando registro...
                         </h3>
@@ -1000,42 +988,31 @@
                         <p class="status-subtitle" id="statusSubtitleQr">
                             Preparando lectura...
                         </p>
-
                     </section>
 
                     <!-- BOTONES -->
-
                     <div class="qr-actions">
-
                         <button type="button" class="btn-primary" id="openCameraBtn">
                             Abrir cámara
                         </button>
-
                         <button type="button" class="btn-secondary" id="stopCameraBtn" hidden>
                             Detener cámara
                         </button>
-
                     </div>
 
                     <!-- CÁMARA -->
-
                     <div class="camera-wrapper" id="cameraWrapper">
-
                         <video id="qrVideo" playsinline muted></video>
-
                         <div class="scan-frame" aria-hidden="true"></div>
-
                     </div>
 
                     <canvas id="qrCanvas" hidden></canvas>
 
                     <!-- RESULTADO -->
-
                     <div class="detected-url-box" id="detectedUrlBox">
                         Código detectado:
                         <strong>Ninguno todavía</strong>
                     </div>
-
                 </section>
 
                 <!-- ==================================

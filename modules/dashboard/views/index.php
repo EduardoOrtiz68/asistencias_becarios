@@ -41,7 +41,7 @@ $pageTitle = 'Dashboard';
                 </label>
                 <label>Sucursal<select id="dbBranch"><option value="">Todas</option></select></label>
                 <label>Departamento<select id="dbArea"><option value="">Todos</option></select></label>
-                <label>Estado<select id="dbStatus"><option value="">Todos</option><option value="1">Activos</option><option value="0">Inactivos</option></select></label>
+                <label>Estado<select id="dbStatus"><option value="">Todos</option><option value="1" selected>Activos</option><option value="0">Inactivos</option></select></label>
                 <label>Avance<select id="dbProgress"><option value="">Todos</option><option value="completo">Meta cumplida</option><option value="pendiente">Meta pendiente</option><option value="sin_meta">Sin meta positiva</option></select></label>
                 <label>Documentación<select id="dbDocs">
                     <option value="">Todos</option><option value="complete">Completa</option><option value="missing">Incompleta</option>

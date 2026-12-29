@@ -71,46 +71,224 @@
         return result.data;
     }
 
-    function renderEmployees() {
-        const query = normalize(el('employeeSearch').value.trim());
-        const list = el('employeeList');
-        list.replaceChildren();
-        const visible = employees.filter(e => [e.nombre, e.clave, e.departamento].some(v => normalize(v).includes(query)));
-        set('employeeCount', visible.length + ' de ' + employees.length);
-        if (!visible.length) {
-            list.append(create('p', 'rv-muted', 'No se encontraron empleados.'));
-            return;
-        }
-        for (const employee of visible) {
-            const btn = create('button', 'rv-employee');
-            btn.type = 'button';
-            const active = String(employee.id_empleado) === String(selected);
-            btn.classList.toggle('rv-selected', active);
-            btn.setAttribute('aria-pressed', String(active));
-            const icon = create('span', 'rv-employee-avatar', initials(employee.nombre));
-            const info = create('span', 'rv-employee-info');
-            info.append(create('strong', '', employee.nombre), create('small', '', employee.clave + ' · ' + employee.departamento));
-            btn.append(icon, info);
-            if (Number(employee.activo) !== 1) btn.append(create('span', 'rv-employee-inactive', 'Inactivo'));
-            btn.addEventListener('click', () => selectEmployee(employee.id_empleado));
-            list.append(btn);
-        }
+function renderEmployees() {
+
+    // OBTENER FILTROS
+
+    const query = normalize(
+        el('employeeSearch').value.trim()
+    );
+
+    const status = el('employeeStatus').value;
+
+    const department = el('employeeDepartment').value;
+
+    const list = el('employeeList');
+
+    list.replaceChildren();
+
+
+    // FILTRAR EMPLEADOS
+
+    const visible = employees.filter(employee => {
+
+
+        // FILTRAR POR NOMBRE, CLAVE O DEPARTAMENTO
+
+        const matchesSearch = [
+            employee.nombre,
+            employee.clave,
+            employee.departamento
+        ].some(value => normalize(value).includes(query));
+
+
+        // FILTRAR POR ESTADO
+
+        const matchesStatus =
+            status === '' ||
+            Number(employee.activo) === Number(status);
+
+
+        // FILTRAR POR DEPARTAMENTO
+
+        const matchesDepartment =
+            department === '' ||
+            Number(employee.id_area) === Number(department);
+
+
+        // COMBINAR FILTROS
+
+        return (
+            matchesSearch &&
+            matchesStatus &&
+            matchesDepartment
+        );
+
+    });
+
+
+    // ACTUALIZAR CONTADOR
+
+    set(
+        'employeeCount',
+        visible.length + ' de ' + employees.length
+    );
+
+
+    // VERIFICAR RESULTADOS
+
+    if (!visible.length) {
+
+        list.append(
+            create(
+                'p',
+                'rv-muted',
+                'No se encontraron empleados.'
+            )
+        );
+
+        return;
+
     }
+
+
+    // RENDERIZAR EMPLEADOS
+
+    for (const employee of visible) {
+
+        const btn = create('button', 'rv-employee');
+
+        btn.type = 'button';
+
+
+        // VERIFICAR EMPLEADO SELECCIONADO
+
+        const active =
+            String(employee.id_empleado) === String(selected);
+
+        btn.classList.toggle('rv-selected', active);
+
+        btn.setAttribute(
+            'aria-pressed',
+            String(active)
+        );
+
+
+        // AVATAR
+
+        const icon = create(
+            'span',
+            'rv-employee-avatar',
+            initials(employee.nombre)
+        );
+
+
+        // INFORMACIÓN DEL EMPLEADO
+
+        const info = create(
+            'span',
+            'rv-employee-info'
+        );
+
+        info.append(
+
+            create(
+                'strong',
+                '',
+                employee.nombre
+            ),
+
+            create(
+                'small',
+                '',
+                employee.clave + ' · ' + employee.departamento
+            )
+
+        );
+
+        btn.append(icon, info);
+
+
+        // MOSTRAR ESTADO INACTIVO
+
+        if (Number(employee.activo) !== 1) {
+
+            btn.append(
+                create(
+                    'span',
+                    'rv-employee-inactive',
+                    'Inactivo'
+                )
+            );
+
+        }
+
+
+        // EVENTO DE SELECCIÓN
+
+        btn.addEventListener('click', () => {
+
+            selectEmployee(employee.id_empleado);
+
+        });
+
+        list.append(btn);
+
+    }
+
+}
 
     async function loadEmployees() {
-        try {
-            const data = await getJSON(API.employees);
-            employees = data.empleados || [];
-            renderEmployees();
-            const target = new URLSearchParams(window.location.search).get('id_empleado');
-            if (target && employees.some(e => String(e.id_empleado) === target)) {
-                selectEmployee(target);
-            }
-        } catch (error) {
-            el('employeeList').replaceChildren(create('p', 'rv-error', error.message));
-        }
-    }
 
+        try {
+
+            const data = await getJSON(API.employees);
+
+            employees = Array.isArray(data.empleados)
+                ? data.empleados
+                : [];
+
+            const departments = Array.isArray(data.departamentos)
+                ? data.departamentos
+                : [];
+
+
+            // CARGAR DEPARTAMENTOS EN EL SELECT
+
+            renderDepartmentOptions(departments);
+
+
+            // RENDERIZAR EMPLEADOS
+
+            renderEmployees();
+
+
+            // SELECCIONAR EMPLEADO DESDE LA URL
+
+            const target = new URLSearchParams(
+                window.location.search
+            ).get('id_empleado');
+
+            if (
+                target &&
+                employees.some(
+                    e => String(e.id_empleado) === target
+                )
+            ) {
+
+                selectEmployee(target);
+
+            }
+
+        } catch (error) {
+
+            el('employeeList').replaceChildren(
+                create('p', 'rv-error', error.message)
+            );
+
+        }
+
+    }
     function selectEmployee(id) {
         selected = String(id);
         current = null;
@@ -455,13 +633,125 @@
         }
     }
 
+
+function renderDepartmentOptions(departments) {
+
+    const select = el('employeeDepartment');
+
+    // CONSERVAR DEPARTAMENTO SELECCIONADO
+
+    const currentValue = select.value;
+
+
+    // REINICIAR OPCIONES
+
+    select.replaceChildren(
+        new Option('Todos los departamentos', '')
+    );
+
+
+    // AGREGAR DEPARTAMENTOS
+
+    departments.forEach(department => {
+
+        select.add(
+            new Option(
+                department.nombre,
+                String(department.id_area)
+            )
+        );
+
+    });
+
+
+    // RESTAURAR SELECCIÓN ANTERIOR SI TODAVÍA EXISTE
+
+    const exists = Array.from(select.options).some(
+        option => option.value === currentValue
+    );
+
+    select.value = exists ? currentValue : '';
+
+}
+
+function filterEmployees(employees) {
+
+    const normalize = value => {
+
+        return String(value ?? '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+
+    };
+
+
+    // OBTENER FILTROS
+
+    const search = normalize(
+        el('employeeSearch').value
+    );
+
+    const status = el('employeeStatus').value;
+
+    const department = el('employeeDepartment').value;
+
+
+    // FILTRAR EMPLEADOS
+
+    return employees.filter(employee => {
+
+
+        // FILTRAR POR NOMBRE, CLAVE O DEPARTAMENTO
+
+        const matchesSearch =
+            normalize(employee.nombre).includes(search) ||
+            normalize(employee.clave).includes(search) ||
+            normalize(employee.departamento).includes(search);
+
+
+        // FILTRAR POR ESTADO
+
+        const matchesStatus =
+            status === '' ||
+            Number(employee.activo) === Number(status);
+
+
+        // FILTRAR POR DEPARTAMENTO
+
+        const matchesDepartment =
+            department === '' ||
+            Number(employee.id_area) === Number(department);
+
+
+        // COMBINAR TODOS LOS FILTROS
+
+        return (
+            matchesSearch &&
+            matchesStatus &&
+            matchesDepartment
+        );
+
+    });
+
+}
+
     el('adjustForm').addEventListener('submit', saveAdjustment);
     el('closeAdjustment').addEventListener('click', closeAdjustment);
     el('cancelAdjustment').addEventListener('click', closeAdjustment);
     el('attendanceModal').addEventListener('cancel', event => {
         if (savingAdjustment) event.preventDefault();
     });
+    el('employeeStatus').addEventListener(
+        'change',
+        renderEmployees
+    );
 
+    el('employeeDepartment').addEventListener(
+        'change',
+        renderEmployees
+    );
     el('employeeSearch').addEventListener('input', renderEmployees);
     el('historyFilter').addEventListener('submit', e => { e.preventDefault(); filters(); });
     el('resetDates').addEventListener('click', () => loadReview({ pagina: 1 }));

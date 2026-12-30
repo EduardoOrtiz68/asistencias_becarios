@@ -1,6 +1,13 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * lo que hace esta funcion es cargar nuestroa rchivo .env donde guardamos las claves
+ * de nuestra conexion a la base de datos 
+ * @param string $rutaArchivo
+ * @throws RuntimeException
+ * @return void
+ */
 function loadEnv(string $rutaArchivo): void
 {
     if (!is_file($rutaArchivo) || !is_readable($rutaArchivo)) {
@@ -50,6 +57,9 @@ function loadEnv(string $rutaArchivo): void
     }
 }
 
+
+//cuando cargamos nuestras variables .env esta funcion nos ayudara para
+//obtener el valor en especifico de un campo del .env
 function getValueInEnv(string $clave, ?string $porDefecto = null): ?string
 {
     $valor = $_ENV[$clave] ?? getenv($clave);

@@ -1,8 +1,18 @@
 <?php
 declare(strict_types=1);
 
+//obtenemos las funciones para leer lo que hay en los archivos env
 require_once __DIR__ . '/../config/env.php';
 
+
+//esta funcion servira para conectarnos a la base de datos
+/**
+ * lo que hacemos aqui es cargar las claves de la base de datos,
+ * nos conectamos a la base de datos de la empresa y esta conexion 
+ * la devolvemos 
+ * @throws RuntimeException
+ * @return PDO
+ */
 function getConnection(): PDO
 {
     static $pdo = null;

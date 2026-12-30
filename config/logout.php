@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-
+//si no tiene una seccion activa se la activamos 
+//ya que aqui vamos a cerrar la seion del usuario.
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }

@@ -19,9 +19,7 @@ $remaining=0;
 try {
 
     $pdo = getConnection();
-
     $pdo->beginTransaction();
-
     documentLockEmployee($pdo, $id);
 
     $stmt = $pdo->prepare("
@@ -38,9 +36,7 @@ try {
         'file' => $fileId,
         'employee' => $id
     ]);
-
     $file = $stmt->fetch(PDO::FETCH_ASSOC);
-
     $stmt->closeCursor();
 
     if (!$file) {
@@ -57,26 +53,19 @@ try {
 
     // Renombrar primero: si falla la transacción,
     // devolver el archivo a su ubicación.
-
     $path = employeeDocumentPath($file['Ruta'], $id);
-
     if (file_exists($path)) {
-
         $quarantine = $path . '.deleted-' . bin2hex(random_bytes(8));
-
         if (!rename($path, $quarantine)) {
             throw new RuntimeException(
                 'No se pudo retirar el archivo.'
             );
         }
-
         $renamed = true;
-
     }
 
 
     // ELIMINAR REGISTRO DEL ARCHIVO
-
     $stmt = $pdo->prepare("
         DELETE FROM dbo.archivos_empleados
         WHERE Id_Archivo = :file
@@ -87,12 +76,10 @@ try {
         'file' => $fileId,
         'employee' => $id
     ]);
-
     $stmt->closeCursor();
 
 
     // CONSULTAR DOCUMENTOS RESTANTES
-
     $stmt = $pdo->prepare("
         SELECT COUNT(*)
         FROM dbo.archivos_empleados
@@ -106,34 +93,28 @@ try {
     ]);
 
     $remaining = (int)$stmt->fetchColumn();
-
     $stmt->closeCursor();
 
 
     // ACTUALIZAR ESTADO DEL DOCUMENTO
-
     documentSetFlag(
         $pdo,
         $id,
         $type,
         $remaining > 0 ? 1 : 0
     );
-
     $pdo->commit();
 
 } catch (Throwable $error) {
-
     if ($pdo !== null && $pdo->inTransaction()) {
         $pdo->rollBack();
     }
 
     if ($renamed && !@rename($quarantine, $path)) {
-
         error_log(
             '[employees/documents/delete] No se pudo restaurar: ' .
             $quarantine
         );
-
     }
 
     error_log(
@@ -146,18 +127,14 @@ try {
         'DOCUMENT_DELETE_ERROR',
         500
     );
-
 }
 
 $cleanupOk = !$renamed || @unlink($quarantine);
-
 if (!$cleanupOk) {
-
     error_log(
         '[employees/documents/delete] Archivo privado pendiente de limpieza: ' .
         $quarantine
     );
-
 }
 
 answerBackend(

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Valida una fecha DATE de MySQL o un campo vacío. */
+/** Valida una fecha DATE de SQL Server o un campo vacío. */
 function employeeDate($value): ?string
 {
     if ($value === null || $value === '') return null;

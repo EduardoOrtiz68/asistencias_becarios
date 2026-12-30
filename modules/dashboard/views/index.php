@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../../../config/auth.php';
 require_once __DIR__ . '/../../../config/permissions.php';
-requirePermission('dashboard.ver','page');
+requirePermission('dashboard.ver','page'); //vemos si tiene este permiso 
 $user = requireAuth();
 $pageTitle = 'Dashboard';
 ?>

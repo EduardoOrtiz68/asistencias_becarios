@@ -10,7 +10,6 @@ require_once __DIR__ . '/../../../config/response.php';
 
 
 // RESPONDER ERRORES
-
 function attendanceError(
     string $message,
     string $code,
@@ -158,10 +157,7 @@ try {
         }
 
     } else {
-
-
         // 5. BUSCAR EMPLEADO MEDIANTE CREDENCIALES
-
         $sql = "
             SELECT TOP (1)
                 U.user_id,
@@ -211,28 +207,22 @@ try {
 
 
     // 6. VERIFICAR ESTADO DEL EMPLEADO
-
     if ((int) $employee['Activo'] !== 1) {
-
         attendanceError(
             'El empleado se encuentra inactivo.',
             'EMPLOYEE_INACTIVE',
             $pdo
         );
-
     }
 
     $idEmpleado = (int) $employee['Id_Empleado'];
 
 
     // 7. OBTENER FECHA Y HORA LOCAL DE LA SUCURSAL
-
     // El servidor proporciona el instante real. La sucursal determina
     // la zona horaria, sin confiar en el reloj del navegador.
     // Los empleados antiguos sin sucursal usan Ciudad de México.
-
     $zonaHoraria = $employee['Zona_Horaria'] ?? 'America/Mexico_City';
-
     if ($zonaHoraria === '') {
         $zonaHoraria = 'America/Mexico_City';
     }
@@ -246,14 +236,11 @@ try {
     }
 
     $zona = new DateTimeZone($zonaHoraria);
-
     $ahora = new DateTimeImmutable('now', $zona);
 
     // SQL Server usa DATETIME2(0). Conservar el formato de hora local
     // empleado por los módulos de revisión y reportes.
-
     $fechaActual = $ahora->format('Y-m-d');
-
     $fechaLlegada = $ahora->format('Y-m-d H:i:s');
 
 
@@ -294,66 +281,51 @@ try {
 
 
     // VERIFICAR REGISTROS INCONSISTENTES
-
     if (count($registrosHoy) > 1) {
-
         attendanceError(
             'Existen varias entradas registradas hoy. Solicita una revisión al administrador.',
             'MULTIPLE_ATTENDANCES',
             $pdo
         );
-
     }
 
 
     // OBTENER ASISTENCIA DEL DIA
-
     $asistencia = $registrosHoy[0] ?? null;
 
 
     // SI EXISTE UNA ASISTENCIA, REGISTRAR SALIDA
-
     if ($asistencia !== null) {
-
-
         // VERIFICAR SI YA REGISTRO SU SALIDA
-
         if ($asistencia['Fecha_Salida'] !== null) {
-
             attendanceError(
                 'Ya registraste tu entrada y salida del día de hoy.',
                 'ATTENDANCE_COMPLETED',
                 $pdo
             );
-
         }
 
 
         // OBTENER FECHA DE ENTRADA ORIGINAL
-
         $entrada = new DateTimeImmutable(
             $asistencia['Fecha_Llegada'],
             $ahora->getTimezone()
         );
 
         if ($entrada > $ahora) {
-
             attendanceError(
                 'La fecha de entrada registrada no es válida.',
                 'INVALID_ATTENDANCE_DATE',
                 $pdo
             );
-
         }
 
 
         // OBTENER FECHA DE SALIDA
-
         $fechaSalida = $ahora->format('Y-m-d H:i:s');
 
 
         // CALCULAR TIEMPO TRABAJADO
-
         $segundosTrabajados =
             $ahora->getTimestamp() -
             $entrada->getTimestamp();
@@ -364,12 +336,9 @@ try {
         );
 
         $horas = intdiv($minutosTrabajados, 60);
-
         $minutos = $minutosTrabajados % 60;
 
-
         // ACTUALIZAR REGISTRO DE ASISTENCIA
-
         $stmt = $pdo->prepare("
             UPDATE dbo.Llegadas
             SET Fecha_Salida = :fecha_salida
@@ -386,26 +355,21 @@ try {
 
 
         // VERIFICAR QUE SE ACTUALIZO EL REGISTRO
-
         if ($stmt->rowCount() !== 1) {
-
             attendanceError(
                 'No se pudo registrar la salida.',
                 'UPDATE_ATTENDANCE_ERROR',
                 $pdo
             );
-
         }
 
 
         // CONFIRMAR TRANSACCION
-
         $stmt->closeCursor();
         $pdo->commit();
 
 
         // RESPONDER AL FRONTEND
-
         answerBackend(
             'success',
             'Hasta luego, ' .
@@ -464,10 +428,7 @@ try {
 
     // SI NO EXISTE UNA ASISTENCIA HOY,
     // CONTINUAR CON EL REGISTRO NORMAL DE ENTRADA.
-
-
     // 8. EVITAR REGISTROS DUPLICADOS
-
     $stmt = $pdo->prepare("
         SELECT TOP (1) Id_Llegada
         FROM dbo.Llegadas
@@ -478,22 +439,18 @@ try {
 
     $stmt->execute([
         ':id_empleado' => $idEmpleado,
-
         ':fecha_limite' => $ahora
             ->modify('-60 seconds')
             ->format('Y-m-d H:i:s'),
-
         ':fecha_actual' => $fechaLlegada
     ]);
 
     if ($stmt->fetchColumn() !== false) {
-
         attendanceError(
             'Tu asistencia ya fue registrada recientemente.',
             'DUPLICATE_ATTENDANCE',
             $pdo
         );
-
     }
 
 
@@ -501,7 +458,6 @@ try {
 
 
     // 9. OBTENER HORARIO VIGENTE DEL EMPLEADO
-
     $stmt = $pdo->prepare("
         SELECT TOP (1)
             T.Id_Turno,
@@ -534,7 +490,6 @@ try {
 
 
     // 10. CALCULAR TOLERANCIA
-
     $idTurno = null;
     $nombreTurno = null;
     $minutosTolerancia = 0;
@@ -544,17 +499,13 @@ try {
     $horaLimite = null;
 
     if ($turno) {
-
         $idTurno = (int) $turno['Id_Turno'];
-
         $nombreTurno = $turno['Nombre'];
-
         $minutosTolerancia = (int)
             $turno['Minutos_Tolerancia_Default'];
 
 
         // Hora en la que debe entrar el empleado.
-
         $horaEntrada = new DateTimeImmutable(
             $fechaActual . ' ' . $turno['Hora_Entrada'],
             $ahora->getTimezone()
@@ -562,14 +513,12 @@ try {
 
 
         // Hora máxima permitida con tolerancia.
-
         $horaLimite = $horaEntrada->modify(
             '+' . $minutosTolerancia . ' minutes'
         );
 
 
         // Verificar si llegó a tiempo.
-
         $llegadaATiempo = (
             $ahora->getTimestamp() <= $horaLimite->getTimestamp()
         ) ? 1 : 0;
@@ -577,7 +526,6 @@ try {
 
         // Calcular minutos transcurridos después
         // del límite de tolerancia.
-
         $segundosRetardo =
             $ahora->getTimestamp() -
             $horaLimite->getTimestamp();
@@ -586,12 +534,10 @@ try {
             0,
             (int) ceil($segundosRetardo / 60)
         );
-
     }
 
 
     // 11. REGISTRAR ASISTENCIA
-
     $sql = "
         INSERT INTO dbo.Llegadas (
             Id_Empleado,
@@ -615,7 +561,6 @@ try {
     ";
 
     $stmt = $pdo->prepare($sql);
-
     $stmt->execute([
         ':id_empleado' => $idEmpleado,
         ':id_turno' => $idTurno,
@@ -631,27 +576,19 @@ try {
 
 
     // 12. PREPARAR MENSAJE
-
     $message = 'Bienvenido, ' .
         $employee['Nombre_Empleado'];
 
     if ($llegadaATiempo === 0) {
-
         $message .= '. Tu llegada fue registrada con retardo.';
-
     } elseif ($llegadaATiempo === 1) {
-
         $message .= '. Tu llegada fue registrada correctamente.';
-
     } else {
-
         $message .= '. Llegada registrada, pero no tienes un horario asignado.';
-
     }
 
 
     // 13. RESPUESTA
-
     answerBackend(
         'success',
         $message,
@@ -698,15 +635,10 @@ try {
     );
 
     exit;
-
 } catch (Throwable $error) {
-
     if ($pdo !== null && $pdo->inTransaction()) {
-
         $pdo->rollBack();
-
     }
-
     error_log(
         'Error al registrar asistencia: ' .
         $error->getMessage()
@@ -717,7 +649,5 @@ try {
         'No se pudo registrar la asistencia.',
         'ATTENDANCE_ERROR'
     );
-
     exit;
-
 }

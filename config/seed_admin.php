@@ -11,15 +11,6 @@ require_once __DIR__ . '/db.php';
 
 
 // ==========================================
-// PROTEGER EJECUCIÓN DEL SCRIPT
-// ==========================================
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('Este script solo puede ejecutarse desde la consola.');
-}
-
-
-// ==========================================
 // CONFIGURACIÓN
 // ==========================================
 $username = 'admin';
@@ -148,26 +139,6 @@ $permissions = [
 
 $pdo = null;
 try {
-
-    // ==========================================
-    // VALIDAR CONTRASEÑA
-    // ==========================================
-    if (
-        $plainPassword !== '' &&
-        (
-            strlen($plainPassword) < 12 ||
-            strlen($plainPassword) > 72 ||
-            strpos($plainPassword, "\0") !== false
-        )
-    ) {
-
-        throw new RuntimeException(
-            'La contraseña debe tener entre 12 y 72 bytes.'
-        );
-
-    }
-
-
     // ==========================================
     // CONECTAR A SQL SERVER
     // ==========================================
@@ -335,7 +306,6 @@ try {
 
         // ACTUALIZAR CONTRASEÑA SI FUE PROPORCIONADA
         if ($changePassword) {
-
             $hashedPassword = password_hash(
                 $plainPassword,
                 PASSWORD_DEFAULT
@@ -350,9 +320,7 @@ try {
             }
 
             $sql .= ', password = :password';
-
             $params['password'] = $hashedPassword;
-
         }
 
 
@@ -365,8 +333,6 @@ try {
 
         $adminMessage = 'Administrador existente actualizado.';
     } else {
-
-
         // ==========================================
         // CREAR NUEVO SUPERADMINISTRADOR
         // ==========================================

@@ -51,7 +51,6 @@ function documentSetFlag(
 ): void {
 
     $column = employeeDocumentColumn($type);
-
     $stmt = $pdo->prepare("
         UPDATE dbo.Empleados
         SET $column = :value
@@ -62,7 +61,6 @@ function documentSetFlag(
         'id' => $id,
         'value' => $value
     ]);
-
     $stmt->closeCursor();
 }
 

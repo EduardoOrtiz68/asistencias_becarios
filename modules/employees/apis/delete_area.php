@@ -7,14 +7,12 @@ requireMethod('POST');
 
 
 // OBTENER DATOS
-
 $data = json_decode(
     file_get_contents('php://input'),
     true
 );
 
 if (!is_array($data)) {
-
     answerBackend(
         'error',
         'Datos inválidos',
@@ -28,11 +26,8 @@ if (!is_array($data)) {
 
 
 // VALIDAR CSRF
-
 $token = $data['csrf_token'] ?? null;
-
 if (!is_string($token) || !verifyCsrfToken($token)) {
-
     answerBackend(
         'error',
         'Token de seguridad inválido',
@@ -46,9 +41,7 @@ if (!is_string($token) || !verifyCsrfToken($token)) {
 
 
 // VALIDAR IDENTIFICADOR
-
 $rawId = $data['id_area'] ?? null;
-
 $idArea = (
     is_string($rawId) || is_int($rawId)
 ) ? filter_var(
@@ -62,7 +55,6 @@ $idArea = (
 ) : false;
 
 if ($idArea === false) {
-
     answerBackend(
         'error',
         'Departamento inválido',
@@ -76,24 +68,20 @@ if ($idArea === false) {
 
 
 // ELIMINAR DEPARTAMENTO
-
 try {
 
     $pdo = getConnection();
-
     $sql = "
         DELETE FROM dbo.Areas
         WHERE Id_Area = :id_area
     ";
 
     $stmt = $pdo->prepare($sql);
-
     $stmt->execute([
         ':id_area' => $idArea
     ]);
 
     if ($stmt->rowCount() === 0) {
-
         answerBackend(
             'error',
             'El departamento no existe',
@@ -120,9 +108,7 @@ try {
     $sqlServerError = (int) ($error->errorInfo[1] ?? 0);
 
     // El departamento tiene empleados asociados.
-
     if ($sqlServerError === 547) {
-
         answerBackend(
             'error',
             'No puedes eliminar un departamento que tiene empleados asignados',

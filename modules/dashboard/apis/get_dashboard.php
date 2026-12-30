@@ -39,7 +39,6 @@ try {
 
     // La meta pertenece al empleado, no al turno. Acumular todo su historial
     // cerrado y evitar duplicados por intervalos superpuestos.
-
     $stmt = $pdo->prepare("
         SELECT Id_Empleado, Fecha_Llegada, Fecha_Salida
         FROM Llegadas
@@ -50,25 +49,17 @@ try {
     ");
 
     $stmt->execute(['ahora' => $sqlNow]);
-
     $totals = [];
-
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-
         $id = (int)$row['Id_Empleado'];
-
         if (!isset($totals[$id])) $totals[$id] = [];
-
         $start = (
             new DateTimeImmutable($row['Fecha_Llegada'], $zone)
         )->getTimestamp();
-
         $end = (
             new DateTimeImmutable($row['Fecha_Salida'], $zone)
         )->getTimestamp();
-
         dashboardAddInterval($totals[$id], $start, $end);
-
     }
 
     $stmt->closeCursor();
@@ -82,21 +73,15 @@ try {
     ");
 
     $stmt->execute(['ahora' => $sqlNow]);
-
     $open = [];
-
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-
         $open[(int)$row['Id_Empleado']] = (int)$row['pendientes'];
-
     }
-
     $stmt->closeCursor();
 
 
     // Las fechas de ingreso/término vienen de Empleados.
     // Los turnos tienen su propia vigencia.
-
     $stmt = $pdo->prepare("
         SELECT T.*, A.Id_Empleado AS empleado_id,
                A.Id_Asignacion AS asignacion_id,
@@ -108,10 +93,8 @@ try {
     ");
 
     $stmt->execute();
-
     $schedules = [];
     $currentCount = [];
-
     $priority = [
         'vigente' => 3,
         'proximo' => 2,
@@ -119,22 +102,15 @@ try {
     ];
 
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-
         $id = (int)$row['empleado_id'];
-
         $state = dashboardAssignmentState($row, $today);
-
         if ($state === 'vigente') {
-
             $currentCount[$id] = ($currentCount[$id] ?? 0) + 1;
-
         }
-
         $previous = $schedules[$id] ?? null;
 
         // Si hay varios futuros, elegir el primero; si hay varios pasados o
         // vigentes, elegir el más reciente. Marcar los solapamientos vigentes.
-
         if (
             $previous === null ||
             $priority[$state] > $priority[$previous['estado']] ||
@@ -160,9 +136,7 @@ try {
 
     // Solo metadatos: nunca consultar la firma ni exponer rutas privadas
     // al Dashboard.
-
     $canViewDocs = hasPermission('documentos.ver');
-
     $capabilities = [
         'ver' => $canViewDocs,
         'subir' => hasPermission('documentos.subir'),
@@ -187,28 +161,21 @@ try {
     ");
 
     while ($file = $stmt->fetch(PDO::FETCH_ASSOC)) {
-
         $eid = (int)$file['Id_Empleado'];
         $kind = $file['Tipo'];
-
         $counts[$eid][$kind] = ($counts[$eid][$kind] ?? 0) + 1;
-
         if (!$canViewDocs) continue;
-
         $files[$eid][$kind][] = [
             'id_archivo' => (string)$file['Id_Archivo'],
             'nombre' => $file['Nombre_Original']
         ];
-
     }
 
     $stmt->closeCursor();
 
 
     foreach ($employees as &$employee) {
-
         $id = (int)$employee['id_empleado'];
-
         $employee = array_merge(
             $employee,
             dashboardProgress(
@@ -218,17 +185,13 @@ try {
         );
 
         $employee['tiene_asignacion'] = isset($schedules[$id]);
-
         $employee['horario'] = $schedules[$id] ?? null;
-
         $employee['horarios_solapados'] = (
             $currentCount[$id] ?? 0
         ) > 1;
 
         $employee['entradas_abiertas'] = $open[$id] ?? 0;
-
         $employee['conteos_documentos'] = $counts[$id] ?? (object)[];
-
         $employee['archivos'] = [
             'EXPEDIENTE' => $files[$id]['EXPEDIENTE'] ?? [],
             'SEGURO_MEDICO' => $files[$id]['SEGURO_MEDICO'] ?? [],
@@ -236,11 +199,8 @@ try {
         ];
 
         foreach (['activo', 'expediente', 'seguro', 'carta'] as $field) {
-
             $employee[$field] = (int)$employee[$field];
-
         }
-
     }
 
     unset($employee);
@@ -248,7 +208,6 @@ try {
 
     // Catálogos completos, incluso áreas/sucursales
     // que todavía no tienen empleados.
-
     $areas = $pdo->query("
         SELECT
             Id_Area AS id_area,
@@ -285,15 +244,11 @@ try {
         ],
         200
     );
-
     exit;
-
 } catch (Throwable $error) {
 
     if ($pdo !== null && $pdo->inTransaction()) {
-
         $pdo->rollBack();
-
     }
 
     error_log(

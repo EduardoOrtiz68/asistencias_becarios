@@ -26,7 +26,6 @@ try {
 
 
     // OBTENER INFORMACIÓN DEL ARCHIVO
-
     $stmt = $pdo->prepare("
         SELECT
             Nombre_Original,
@@ -85,9 +84,7 @@ try {
 
     // Solo .enc activa el descifrado;
     // jamás se vuelve a texto plano si falla el tag.
-
     if (substr($file['Ruta'], -4) === '.enc') {
-
         $contents = decryptFile(
             $path,
             employeeDocumentContext(
@@ -95,25 +92,19 @@ try {
                 $file['Mime']
             )
         );
-
     } else {
-
         // Compatibilidad con documentos previos (aún no cifrados).
-
         $contents = readBoundedFile(
             $path,
             REG_FILE_MAX_BYTES
         );
-
     }
 
 
     if (strlen($contents) !== (int)$file['Tamano_Bytes']) {
-
         throw new RuntimeException(
             'Tamaño de documento inconsistente.'
         );
-
     }
 
 
@@ -129,7 +120,6 @@ try {
     ) ?: 'documento';
 
     $name = $base . '.' . $extensions[$file['Mime']];
-
     $fallback = preg_replace(
         '/[^a-zA-Z0-9._-]/',
         '_',
@@ -142,9 +132,7 @@ try {
 
 
     if (session_status() === PHP_SESSION_ACTIVE) {
-
         session_write_close();
-
     }
 
 

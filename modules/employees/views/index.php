@@ -127,7 +127,7 @@ $pageTitle = 'Empleados';
                     <option value="">Selecciona un horario</option>
                 </select>
             </div>
-            <p id="employeeShiftHelp" class="employee-help" hidden>El turno actual se conserva. Para cambiarlo, utiliza el módulo de <a href="/registros/modules/schedules/views/index.php">Horarios</a>.</p>
+            <p id="employeeShiftHelp" class="employee-help" hidden>El turno actual se conserva. Para cambiarlo, utiliza el módulo de <a href="../../../modules/schedules/views/index.php">Horarios</a>.</p>
             <div class="form-group">
                 <label for="email">Correo electrónico</label>
                 <input type="email" id="email" name="email" maxlength="120" placeholder="empleado@empresa.com">

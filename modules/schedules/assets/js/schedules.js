@@ -1,7 +1,7 @@
 (() => {
     'use strict';
 
-    const API = '/registros/modules/schedules/apis/';
+    const API = '../../../modules/schedules/apis/';
     const ENDPOINTS = {
         list: API + 'get_schedules.php',
         shift: API + 'save_shift.php',

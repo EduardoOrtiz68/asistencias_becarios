@@ -1,6 +1,6 @@
 'use strict';
 
-const EMPLOYEES_API = '/registros/modules/employees/apis/';
+const EMPLOYEES_API = '../../../modules/employees/apis/';
 const EMPLOYEE_ENDPOINTS = {
     list: EMPLOYEES_API + 'get_employees.php',
     areas: EMPLOYEES_API + 'get_areas.php',

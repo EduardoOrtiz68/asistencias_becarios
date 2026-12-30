@@ -1017,37 +1017,26 @@
 
                 <!-- ==================================
                  CREDENCIALES
-            ================================== -->
-
+                 ================================== -->
                 <section class="tab-panel" id="panelCredentials" role="tabpanel" hidden>
-
                     <div class="section-heading">
-
                         <h2>
                             Registro con credenciales
                         </h2>
-
                         <p>
                             Ingresa tu usuario y contraseña
                             para registrar tu asistencia.
                         </p>
-
                     </div>
 
                     <!-- ESTADO -->
-
                     <section class="status-box" id="statusBoxCred" data-state="esperando" aria-live="polite">
-
                         <span class="status-badge" id="statusBadgeCred">
                             En espera
                         </span>
-
                         <div class="status-visual">
-
                             <div class="spinner" aria-hidden="true"></div>
-
                             <span class="status-icon" id="statusIconCred" aria-hidden="true"></span>
-
                         </div>
 
                         <h3 class="status-title" id="statusTitleCred">
@@ -1057,52 +1046,38 @@
                         <p class="status-subtitle" id="statusSubtitleCred">
                             Validando credenciales...
                         </p>
-
                     </section>
 
                     <!-- FORMULARIO -->
-
                     <form id="credentialsForm">
-
                         <div class="form-group">
-
                             <label for="credUsername">
                                 Usuario del sistema
                             </label>
-
                             <input type="text" id="credUsername" name="username" placeholder="Ejemplo: antonio.gallegos"
                                 autocomplete="username" required>
-
                         </div>
 
                         <div class="form-group">
-
                             <label for="credPassword">
                                 Contraseña
                             </label>
-
                             <input type="password" id="credPassword" name="password" placeholder="Ingresa tu contraseña"
                                 autocomplete="current-password" required>
-
                         </div>
 
                         <button type="submit" class="btn-primary">
                             Registrar asistencia
                         </button>
-
                     </form>
 
                     <p class="form-help">
                         Utiliza las credenciales
                         de tu cuenta de Bravo Montacargas.
                     </p>
-
                 </section>
-
             </div>
-
         </div>
-
     </main>
 
     <!-- ==========================================
@@ -1110,29 +1085,22 @@
 ========================================== -->
 
     <footer class="footer">
-
         <div class="footer-content">
-
             <div class="footer-brand">
-
                 <strong>
                     BRAVO MONTACARGAS
                 </strong>
-
                 <p>
                     Sistema de Control de Asistencia
                     y Credenciales Digitales
                 </p>
-
             </div>
 
             <div class="footer-copy">
                 © <span id="footerYear"></span>
                 Bravo Montacargas
             </div>
-
         </div>
-
     </footer>
 
     <!-- ==========================================
@@ -1769,7 +1737,5 @@
             stopQrScanner
         );
     </script>
-
 </body>
-
 </html>

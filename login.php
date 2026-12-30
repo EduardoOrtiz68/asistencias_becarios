@@ -10,27 +10,19 @@ $username = '';
 
 // Verificar que el usuario tenga una sesión vigente.
 try {
-
     if (aclCurrent() !== null) {
-
         header('Location: modules/admin/views/dashboard.php');
         exit;
 
     }
-
 } catch (Throwable $ex) {
-
     error_log('Error al verificar sesión: ' . $ex->getMessage());
-
     $error = 'No se pudo verificar la sesión.';
-
 }
 
 
 // PROCESAR INICIO DE SESIÓN
-
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-
     $username = is_string($_POST['nombre_usuario'] ?? null)
         ? trim($_POST['nombre_usuario'])
         : '';
@@ -40,27 +32,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         : '';
 
     $csrf = $_POST['csrf_token'] ?? null;
-
-
     // VALIDAR TOKEN CSRF
-
     if (!is_string($csrf) || !verifyCsrfToken($csrf)) {
-
         $error = 'Token de seguridad inválido. Recarga la página e intenta de nuevo.';
-
     } elseif ($username === '' || $password === '') {
-
         $error = 'Ingresa tu usuario y contraseña.';
-
     } else {
-
         try {
 
             $pdo = getConnection();
 
-
             // 1. BUSCAR USUARIO ACTIVO
-
             $sql = "
                 SELECT TOP (1)
                     user_id,
@@ -76,7 +58,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             ";
 
             $stmt = $pdo->prepare($sql);
-
             $stmt->execute([
                 ':usuario' => $username
             ]);
@@ -85,7 +66,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 
             // 2. VALIDAR CREDENCIALES
-
             if (
                 !$user ||
                 !password_verify(
@@ -97,10 +77,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $error = 'Usuario o contraseña incorrectos.';
 
             } else {
-
-
                 // 3. INICIAR SESIÓN Y CARGAR PERMISOS
-
                 $sessionCreated = aclStartSession(
                     $pdo,
                     (int) $user['user_id'],
@@ -109,33 +86,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 
                 // 4. VERIFICAR QUE SE CREÓ LA SESIÓN
-
                 if (!$sessionCreated) {
-
                     $error = 'No se pudo iniciar sesión. Intenta nuevamente.';
-
                 } else {
-
-
                     // 5. REDIRECCIONAR AL DASHBOARD
-
                     header('Location: modules/admin/views/dashboard.php');
-
                     exit;
-
                 }
-
             }
 
         } catch (Throwable $ex) {
-
             error_log(
                 'Error en login.php: ' .
                 $ex->getMessage()
             );
 
             $error = 'No se pudo procesar el inicio de sesión.';
-
         }
 
     }
